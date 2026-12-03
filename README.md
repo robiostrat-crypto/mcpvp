@@ -78,4 +78,5 @@ Treenitud 150M + 190M sammu (ping 30–200 ms, reaktsioon, sujuv hiir, klahvide 
 * Inimlikkus **100/100** (reaktsioon ~160 ms, sihtimise viga ~7°, pööramine ~310°/s, täpsus ~65%, klahvivahetusi ~7.7/s).
 * Võit inimlike botide vastu: kerge 31%, keskmine 99%, raske 98% (raske inimlikkus 92).
 * Stiil: palju hüppeid ja crit'e (~66% löökidest), s-tap ~79% löökidest, strafe ~45% võitlusajast, w-tap harva.
-* Live progress: `docs/` (GitHub Pages), uueneb iga 10 min.
+* Live progress: https://robiostrat-crypto.github.io/mcpvp/ (uueneb iga 10 min).
+* **Mängi telefonis boti vastu:** https://robiostrat-crypto.github.io/mcpvp/game/ (sama mudel JavaScriptis, treener pärast igat raundi).

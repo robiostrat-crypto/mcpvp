@@ -304,7 +304,7 @@ function coachTick(a) {
     C.botHits++; C.botReach.push(d); C.streak++; if (C.streak === 3) C.combos++; C.maxCombo = Math.max(C.maxCombo, C.streak);
     C.lastHit = 0; if (p.ground) { C.jrCh++; C.jrPend = 4; }
   }
-  if (C.jrPend >= 0) { if (a.jump && p.ground || p.vel[1] > 0.25) { C.jr++; C.jrPend = -1; } else C.jrPend--; }
+  if (C.jrPend >= 0) { if (a.jump) { C.jr++; C.jrPend = -1; } else C.jrPend--; }
   C.dmgDealt += Math.max(sim.dmg[1], 0); C.dmgTaken += Math.max(sim.dmg[0], 0);
 }
 const pct = (a, b) => b ? Math.round(100 * a / b) : null;
@@ -419,8 +419,8 @@ function frame(now) {
   vm.rotation.x = 0.35 - (swingT > 0 ? Math.sin((6 - swingT) / 6 * Math.PI) * 1.1 : 0); if (swingT > 0) swingT = Math.max(0, swingT - dt / 50);
   for (let i = parts.length - 1; i >= 0; i--) { const q = parts[i]; q.m.position.x += q.v[0]; q.m.position.y += q.v[1]; q.m.position.z += q.v[2]; q.v[1] -= 0.006;
     if (--q.life <= 0) { scene.remove(q.m); parts.splice(i, 1); } }
-  $("myhp").textContent = Math.ceil(me.hp); $("mybar").style.width = Math.max(0, me.hp / 20 * 100) + "%";
-  const bh = sim.P[1].hp; $("bothp").textContent = Math.ceil(bh); $("botbar").style.width = Math.max(0, bh / 20 * 100) + "%";
+  $("myhp").textContent = Math.max(0, Math.ceil(me.hp)); $("mybar").style.width = Math.max(0, me.hp / 20 * 100) + "%";
+  const bh = sim.P[1].hp; $("bothp").textContent = Math.max(0, Math.ceil(bh)); $("botbar").style.width = Math.max(0, bh / 20 * 100) + "%";
   $("cdi").style.width = Math.round(Math.min((me.sinceCmd + 0.5) / 12.5, 1) * 100) + "%";
   $("timer").textContent = Math.max(0, Math.ceil((1800 - sim.t) / 20));
   renderer.render(scene, camera);
