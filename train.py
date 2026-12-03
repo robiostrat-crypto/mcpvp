@@ -36,6 +36,13 @@ ANCHOR = "aggro@1.0"
 # human-like scripted opponents (Teacher techniques through the Humanizer), used for human policies
 HB_VARIANTS = ["rush", "strafe", "stap", "wtap", "crit", "mix"]
 HB_IDS = [f"h_{v}" for v in HB_VARIANTS]
+# stronger opponents for human policies: robotic scripted aimbots (perfect aim, instant clicks)
+# and the frozen robotic RL model; human-like bots use the "raske" (hard) humanizer
+ROBO_STYLES = ["aggro", "strafer", "jumper"]
+ROBO_IDS = [f"r_{s}" for s in ROBO_STYLES]
+PRO_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "model", "pvp_bot.pt")
+PRO_IDS = ["pro_robot"] if os.path.exists(PRO_PATH) else []
+HB_LEVEL = os.environ.get("HB_LEVEL", "raske")
 
 
 class Policy(nn.Module):
@@ -139,7 +146,8 @@ class League:
         self.net = Policy(mode, shared=shared, human=human)
         self.cur_snap = None
         self.human = human
-        self.bot_ids = HB_IDS if human else BOT_IDS
+        self.bot_ids = HB_IDS + ROBO_IDS + PRO_IDS if human else BOT_IDS
+        self.pro = Policy.load(PRO_PATH) if human and PRO_IDS else None
         self.elo = Elo(anchor=self.bot_ids[0])
         for b in self.bot_ids:
             self.elo.get(b)
@@ -171,7 +179,7 @@ class League:
         use_bot = (self.rng.random(len(idx)) < self.p_bot) | (self.cur_snap is None)
         self.opp[idx] = np.where(use_bot, bot, self.SNAP)
         if self.hb is not None:
-            self.hb.set(idx, np.where(use_bot, bot, 0))
+            self.hb.set(idx, np.where(use_bot & (bot < len(HB_IDS)), bot, 0))
 
     def name(self, code):
         return self.cur_snap if code == self.SNAP else self.bot_ids[code]
@@ -186,7 +194,15 @@ class League:
             a[is_snap, :6] = self.net.env_action(obs[is_snap])
         if self.hb is not None:
             hb = self.hb.act(obs)  # full batch (stateful)
-            a[~is_snap] = hb[~is_snap]
+            m = ~is_snap & (self.opp < len(HB_IDS))
+            a[m] = hb[m]
+            for j, st in enumerate(ROBO_STYLES):
+                m = self.opp == len(HB_IDS) + j
+                if m.any():
+                    a[m, :6] = scripted(obs[m], self.rng, 1.0, st); a[m, 6] = np.nan
+            m = (self.opp == len(HB_IDS) + len(ROBO_IDS)) & (self.pro is not None)
+            if m.any():
+                a[m, :6] = self.pro.env_action(obs[m], greedy=True); a[m, 6] = np.nan
             return a
         for code in np.unique(self.opp[~is_snap]):
             m = self.opp == code
@@ -275,7 +291,7 @@ class HumanBots:
     executed through a Humanizer (same reaction / mouse / click limits as the agent)."""
     def __init__(self, n, rng):
         self.t = Teacher(n, rng)
-        self.hz = Humanizer(n, seed=int(rng.integers(1 << 30)))
+        self.hz = Humanizer(n, seed=int(rng.integers(1 << 30)), level=HB_LEVEL)
         self.rng = rng
 
     def set(self, idx, variant_codes):
@@ -342,6 +358,16 @@ def evaluate(policy, episodes=600, seed=123, greedy=True):
                 hb.update(env, d)
                 w += info["win0"].sum(); l += info["win1"].sum(); dn += d.sum()
             out[name] = (w / dn, l / dn)
+        for style in ROBO_STYLES:
+            rng = np.random.default_rng(seed)
+            env = PvPEnv(300, seed=seed)
+            policy._hz = None
+            o0, o1 = env.obs(0), env.obs(1)
+            w = l = dn = 0
+            while dn < episodes:
+                o0, o1, _, d, info = env.step(policy.env_action(o0, greedy), scripted(o1, rng, 1.0, style))
+                w += info["win0"].sum(); l += info["win1"].sum(); dn += d.sum()
+            out["R" + style] = (w / dn, l / dn)
         return out
     for style in STYLES:
         rng = np.random.default_rng(seed)

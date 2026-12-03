@@ -1,7 +1,7 @@
 """Collect training progress from the logs into progress.json (for the live web page)."""
 import json, re, os, time, glob
 HERE = os.path.dirname(os.path.abspath(__file__))
-RUNS = [("Põhitreening", "train_human.log", 0.0), ("Jätkutreening", "train_h2.log", None)]
+RUNS = [("Põhitreening", "train_human.log", 0.0), ("Jätkutreening", "train_h2.log", None), ("Tugevad vastased", "train_h3.log", None)]
 
 def parse(path):
     upd, evals = [], []
