@@ -23,6 +23,8 @@ def parse(path):
         elif line.startswith("  MIX "):
             mix = dict(re.findall(r"(\S+) ([\d.]+)", line[6:]))
             if evals: evals[-1]["mix"] = {k: float(v) for k, v in mix.items()}
+        elif line.startswith("  WINP "):
+            if evals: evals[-1]["winp"] = {k: float(v) for k, v in re.findall(r"(\S+) ([\d.]+)", line[7:])}
     return upd, evals
 
 out = dict(updated=time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime()), runs=[])
@@ -42,6 +44,7 @@ for name, log, _ in RUNS:
         last_eval=evals[-1]["per"] if evals else {},
         opponents=evals[-1].get("perl", {}) if evals else {},
         mix=next((e["mix"] for e in reversed(evals) if "mix" in e), {}),
+        winp=next((e["winp"] for e in reversed(evals) if "winp" in e), {}),
         train_win=last["win"], train_loss=last["loss"]))
     offset += last["steps"]
 hl = os.path.join(HERE, "humanlike_final.txt")

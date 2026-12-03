@@ -528,6 +528,7 @@ def main():
             mx = league.mix()
             names = league.bot_ids + ([league.cur_snap] if len(mx) > len(league.bot_ids) else [])
             print("  MIX " + "  ".join(f"{n} {p:.2f}" for n, p in sorted(zip(names, mx), key=lambda t: -t[1])), flush=True)
+            print("  WINP " + "  ".join(f"{n} {league.elo.expected('agent', n):.2f}" for n in names), flush=True)
     net.save(f"{args.out}/final.pt")
     json.dump(league.elo.r, open(f"{args.out}/elo.json", "w"), indent=1)
 
