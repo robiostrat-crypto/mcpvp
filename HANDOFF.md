@@ -1,18 +1,39 @@
-# Üleandmine (viimati uuendatud: pilv, 2026-12-03)
+# Üleandmine (viimati uuendatud: arvuti, 2026-12-03 22:30)
 
 ## Seis
 - Treening käib PILVES (2 h osad, liiga + exploiter + inimlikud botid ≥50% mitte-self-play mängudest).
-- Viimane hindamine: inimlikud botid 97–98%, aimbot aggro 60% 50%, 80% 23%, 100% 15%.
+- Viimane pilve hindamine: inimlikud botid 97–98%, aimbot aggro 60% 50%, 80% 23%, 100% 15%.
 - Live progress: https://robiostrat-crypto.github.io/mcpvp/
-- Põhimudel: `model/pvp_bot_human.pt` (inimlikkus 100/100). Pilve-treeningu checkpoint: `backup/training_latest.pt`.
+- Põhimudel: `model/pvp_bot_human.pt`. Pilve-treeningu checkpoint: `backup/training_latest.pt`.
+- **Arvutis on bot päris Minecraftis tööle saadud** (1.21.11, päris klient, vt allpool).
+
+## Arvutis tehtud (2026-12-03)
+- **Päris-kliendi bot**: `botclient/launch.py` käivitab teise Minecrafti (Fabric + pvpbot mod, kasutaja RLBot),
+  `bridge/mod_link.py` räägib modiga (port 5007), `play.py --client mod`. Server: kohalik vanilla 1.21.11
+  (`gear.py` / `gear_watch.py` annavad varustuse RCON-iga). Start: `start_bot.bat`, stop: `stop_bot.bat`.
+  **Ära ava Minecrafti ise** – kasutaja käivitab boti ise (kasutaja soov).
+- Mineflayer 1.21.9+ parandused (`bridge/bot.js`): knockback, player_input, sprint.
+- `play.py`: õhku klikke ei raisata (`can_hit`), adaptiivne tase kuni `max`, logi append-režiimis.
+- `human.py`: uued tasemed `tipp` (1.5) ja `kiire` (2.0).
+- **Simulaatori füüsika vanilla järgi (env.py)**, kontrollitud päris mängu salvestustega (`games.jsonl`):
+  - sprindi-knockback järjekord (v/4 + 0.2·dir + 0.5·facing);
+  - **hõõrdumine tiku alguse onGround järgi**: hüppe tikil maahõõrdumine. Enne oli sprindihüpe õhus ~0.45 b/t,
+    päris MC-s 0.275 → bot õppis kogu aeg hüppama (päris mängus 90% õhus, sai 93% löökidest õhus olles);
+  - sisend × 0.98.
+- `pipeline.py`: kohalik peenhäälestus + valik (head-to-head vs praegune + inimbottide eval ≥ 0.9).
+  - Etapp 1 (tipp): asendas mudeli 18:45 (0.52/0.47, inimbotid 0.997). **NB: tehtud ilma `select_best.py`-ta**,
+    fail on arvutis muudetud, aga commitimata; vana koopia `model/old/`.
+  - Etapp 3 (kiire + JUMP_COST): kaotas → mudelit ei vahetatud.
+  - Etapp 4 (tipp, uus füüsika): käib, valmis ~23:00 (`pipeline4.log`).
+- Päris mängu analüüs: kasutaja võitis peaaegu kõik roundid; boti nõrkused: liiga palju hüppamist, tagasi
+  liikumine (84%), kasutaja sai 5+ löögi kombosid.
 
 ## Pooleli / järgmised sammud
-1. Pilves: kui treening platoole jõuab → `select_best.py` → parim mudel `model/` kausta → `export_web.py` → push.
-2. Arvutis: boti test päris Minecraftis:
-   - `pip install torch numpy`, `cd bridge && npm install`
-   - kohalik server (1.18.2, offline-mode) või oma server
-   - `python play.py model/pvp_bot_human.pt --host localhost --target SINU_NIMI --coach`
-   - pärast mängu vaata coachi raportit (nõrkused + mida treenida).
+1. Arvutis: vaata `pipeline4.log` tulemust. Kui uus mudel võitis → kontrolli `select_best.py`-ga, siis commit.
+2. Pilves: env.py füüsikaparandus mõjutab ka pilve treeningut (vanilla-täpsem) – vana checkpoint õppis vale
+   füüsikaga, oota alguses ELO langust.
+3. Järgmine: kasutaja-kloon vastane `games.jsonl` põhjal (vaja rohkem andmeid).
 
 ## Logi (lisa uus rida iga kord)
 - 2026-12-03 pilv: treeningu segu parandatud, HANDOFF süsteem loodud.
+- 2026-12-03 arvuti: päris-kliendi bot, vanilla füüsika parandused (knockback, hüppe hõõrdumine), etapid 1–4.
