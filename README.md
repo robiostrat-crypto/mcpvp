@@ -12,8 +12,10 @@ Treenitakse kiires vektoriseeritud simulaatoris self-play liigaga ning kasutatak
 | `train.py` | PPO + Elo-liiga: skriptitud botid (ankur `aggro@1.0` = 1000 Elo) + kuni 30 snapshot'i, PFSP-valik. `--mode raw` = puhas RL. |
 | `techniques.py` | Mõõdab, milliseid tehnikaid poliitika kasutab (strafe, s-tap, w-tap, hüpe, crit, löögikaugus). |
 | `humanlike.py` | Inimlikkuse skoor 0–100 (reaktsioon, sihtimine, klikirütm, täpsus, klahvivahetused). |
+| `coach.py` | **Treener:** jälgib sinu mängu boti vastu, ütleb pärast igat raundi nõrkused ja kuidas parandada (chatis + `coach_report.html` koos arenguga). |
 | `select_best.py` | Valib checkpoint'ide arhiivist tugevaima. |
-| `model/pvp_bot.pt` | **Lõppmudel.** |
+| `model/pvp_bot.pt` | Tugevaim robotlik mudel (inimlikkus ~67). |
+| `model/pvp_bot_human.pt` | **Inimlik sparringupartner** (ping 30–200 ms, reaktsioon, sujuv hiir). |
 | `analyze.py` | Võidumäär ja tehnika (täpsus, crit %, sprindilöögid, laeng, võitluse kestus) iga stiili vastu + HTML-kordus. |
 | `play.py` + `bridge/bot.js` | Mineflayeri sild: poliitika mängib päris serveris. |
 | `bridge/test_server.js` | Lokaalne flying-squid testserver. |
@@ -29,6 +31,18 @@ python techniques.py model/pvp_bot.pt
 python humanlike.py model/pvp_bot.pt
 ```
 Litsentsiga kontol (online-mode server): `--auth microsoft`.
+
+### Treeni ise boti vastu (sparring + treener)
+```bash
+python play.py model/pvp_bot_human.pt --host minu.server --name RLBot --target MinuNimi --level kerge --coach
+```
+* `--level kerge | keskmine | raske` — boti reaktsiooniaeg, sihtimise täpsus ja klikkide ajastus. Alusta kergest.
+* `--coach` — pärast igat raundi (keegi sureb) saad `/tell` sõnumiga tulemuse ja 3 suurimat nõrkust koos nõuandega;
+  täisraport on terminalis ja `coach_report.html`-is (kõik raundid + areng graafikutena). Ajalugu: `coach_history.json`.
+  `--coach-chat chat` saadab üldchati, `off` ei saada midagi.
+* Treener mõõdab: täpsus, klikkide spämm, w-tap, sprindilöögid, crit, strafe, paigal seismine, sihtimise viga,
+  löögikaugus (sina vs bot), kes saab vahetuse esimese löögi, kombod, jump reset.
+* `python coach.py report` — ehita raport ajaloost uuesti.
 
 ## Kuidas lõppmudel treeniti
 1. Imitatsioon (2000 sammu) õpetajalt, kes kombineerib juhuslikult strafe, s-tap, w-tap, jump reset ja crit tehnikaid; entroopiaboonusega, et poliitika jääks uudishimulikuks.
