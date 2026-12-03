@@ -1,0 +1,433 @@
+<!doctype html>
+<html lang="et"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>PvP sparring</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion (game)
+   IDEA a Minecraft-style sparring arena with a coach's clipboard after each round
+   PICTURE the live 3D arena fills the screen; HUD and touch controls float on it
+   COLOUR sky #8ec5ff, grass #5fa83a, stone panels #2b2b2b with diamond cyan #3fe0d0 accent, hearts red #e33
+   TYPE Silkscreen (titles, numbers) + Inter
+   LAYOUT one-screen app; landscape: joystick left, buttons right; portrait: same, smaller */
+:root{color-scheme:dark;--panel:rgba(24,26,28,.86);--line:#555;--acc:#3fe0d0;--red:#e33b3b;--ink:#f2f2f2;--mut:#b8bcc2;--good:#7bdc58}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;background:#8ec5ff;color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+.pix{font-family:Silkscreen,monospace}
+.hud{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top,0px) + 8px) max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px));display:flex;justify-content:space-between;gap:12px;pointer-events:none;align-items:flex-start}
+.hp{background:var(--panel);border:2px solid #000;padding:6px 10px;min-width:150px}
+.hp .lab{font-size:12px;color:var(--mut);display:flex;justify-content:space-between;gap:8px}
+.bar{height:10px;background:#3a1010;margin-top:4px;border:1px solid #000}
+.bar i{display:block;height:100%;background:var(--red);transition:width .12s}
+.bar.bot i{background:var(--acc)}
+.mid{text-align:center;background:var(--panel);border:2px solid #000;padding:4px 10px;font-size:14px}
+#cross{position:fixed;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;pointer-events:none}
+#cross:before,#cross:after{content:"";position:absolute;background:#fff;mix-blend-mode:difference}
+#cross:before{left:10px;top:0;width:2px;height:22px}#cross:after{top:10px;left:0;height:2px;width:22px}
+#cd{position:fixed;left:50%;top:50%;margin:18px 0 0 -16px;width:32px;height:5px;background:#000a;pointer-events:none}
+#cd i{display:block;height:100%;background:#fff;width:100%}
+#hitmark{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);font:700 20px Silkscreen,monospace;color:#fff;opacity:0;pointer-events:none;transition:opacity .25s}
+#flash{position:fixed;inset:0;background:#f00;opacity:0;pointer-events:none;transition:opacity .25s}
+.ctrl{position:fixed;bottom:0;padding-bottom:calc(env(safe-area-inset-bottom,0px) + 18px)}
+#joy{left:max(18px,env(safe-area-inset-left,0px));width:150px;height:150px}
+#joy .ring{position:absolute;inset:0;border-radius:50%;border:3px solid #fff8;background:#0003}
+#joy .knob{position:absolute;left:50%;top:50%;width:60px;height:60px;margin:-30px;border-radius:50%;background:#fffc;border:3px solid #000}
+#btns{right:max(18px,env(safe-area-inset-right,0px));display:grid;grid-template-columns:auto auto;gap:12px;align-items:end}
+.b{width:70px;height:70px;border-radius:50%;border:3px solid #000;background:#fffb;color:#111;font:700 12px Silkscreen,monospace;display:flex;align-items:center;justify-content:center;text-align:center;touch-action:none}
+.b.big{width:96px;height:96px;font-size:14px;background:#ff6b6bdd;grid-row:span 2}
+.b.on{background:var(--acc)}
+.b:active{filter:brightness(.8)}
+.ov{position:fixed;inset:0;background:rgba(10,14,18,.78);display:flex;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top,0px) + 12px) max(16px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 12px) max(16px,env(safe-area-inset-left,0px));overflow:auto;touch-action:pan-y}
+.card{background:#1d2023;border:3px solid #000;box-shadow:inset 0 0 0 2px #3a3f44;max-width:720px;width:100%;padding:18px 20px;max-height:100%;overflow:auto}
+h1{font:700 clamp(26px,5vw,40px)/1.05 Silkscreen,monospace;margin:0 0 4px;letter-spacing:-.02em}
+h2{font:700 18px Silkscreen,monospace;margin:16px 0 8px}
+p{margin:6px 0}.mut{color:var(--mut)}
+.seg{display:flex;flex-wrap:wrap;gap:8px}
+.seg button,.go{font:700 14px Silkscreen,monospace;padding:10px 14px;border:3px solid #000;background:#6b6f74;color:#fff;cursor:pointer;min-height:44px}
+.seg button.sel{background:var(--acc);color:#062}
+.go{background:#5fa83a;font-size:18px;padding:12px 22px;margin-top:14px}
+.go.alt{background:#6b6f74}
+.row2{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+label{display:block;font-size:14px;color:var(--mut);margin-bottom:4px}
+input[type=range]{width:100%;accent-color:var(--acc);height:28px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.st{background:#272b2f;border:2px solid #000;padding:6px 10px}
+.st b{display:block;font:700 20px Silkscreen,monospace;white-space:nowrap}
+.st span{font-size:13px;color:var(--mut)}
+.tip{background:#272b2f;border-left:4px solid #f5b83d;padding:8px 12px;margin:8px 0}
+.tip b{display:block}
+.res{font:700 clamp(28px,6vw,44px) Silkscreen,monospace}
+.res.w{color:var(--good)}.res.l{color:var(--red)}
+#rotate{display:none}
+@media (orientation:portrait) and (max-width:600px){#rotate{display:block}.b{width:62px;height:62px}.b.big{width:84px;height:84px}#joy{width:130px;height:130px}}
+.hidden{display:none!important}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="sim.js"></script>
+</head><body>
+<canvas id="c"></canvas>
+<div class="hud" id="hud">
+  <div class="hp"><div class="lab"><span>Sina</span><span id="myhp" class="pix">20</span></div><div class="bar"><i id="mybar" style="width:100%"></i></div></div>
+  <div class="mid pix"><div id="score">0 : 0</div><div id="timer" style="font-size:12px;color:var(--mut)">90</div></div>
+  <div class="hp"><div class="lab"><span>Bot · <span id="lvlname">keskmine</span></span><span id="bothp" class="pix">20</span></div><div class="bar bot"><i id="botbar" style="width:100%"></i></div></div>
+</div>
+<div id="cross"></div><div id="cd"><i id="cdi"></i></div><div id="hitmark">✕</div><div id="flash"></div>
+<div class="ctrl" id="joy"><div class="ring"></div><div class="knob" id="knob"></div></div>
+<div class="ctrl" id="btns">
+  <div class="b" id="bsprint">SPRINT</div>
+  <div class="b big" id="batk">LÖÖ</div>
+  <div class="b" id="bjump">HÜPE</div>
+</div>
+
+<div class="ov" id="menu"><div class="card">
+  <h1>PvP sparring</h1>
+  <p class="mut">Teemantmõõk ja teemantsoomus, 1.9+ võitlus. Bot on sama tehisintellekt, mis treeniti 340M sammu; ta mängib nagu inimene (reaktsioon, sujuv hiir, ping 30–200 ms).</p>
+  <p id="rotate" class="mut">Telefonis on parem külili (landscape).</p>
+  <h2>Raskus</h2>
+  <div class="seg" id="lvls"><button data-l="kerge">Kerge</button><button data-l="keskmine" class="sel">Keskmine</button><button data-l="raske">Raske</button></div>
+  <div class="row2" style="margin-top:12px">
+    <div><label for="sens">Hiire / sõrme tundlikkus: <b id="sensv">1.0</b></label><input type="range" id="sens" min="0.3" max="2.5" step="0.1" value="1"></div>
+    <div><label for="ping">Sinu ping: <b id="pingv">60</b> ms</label><input type="range" id="ping" min="20" max="200" step="10" value="60"></div>
+  </div>
+  <div class="seg" style="margin-top:10px"><button id="assist">Sihiabi: väljas</button></div>
+  <button class="go" id="start">Alusta</button>
+  <p id="loadmsg" class="mut"></p>
+  <h2>Juhtimine</h2>
+  <p class="mut"><b>Telefon:</b> vasak pöial liigub, parem pool lohista = vaata, puuduta = löö (või nupp LÖÖ). SPRINT lülitab sprindi; W-tap = lase liikumine korraks lahti. <b>Arvuti:</b> WASD, hiir, klikk = löö, tühik = hüpe, Ctrl = sprint.</p>
+  <h2>Sinu areng</h2><div id="hist" class="mut">Raunde pole veel mängitud.</div>
+</div></div>
+
+<div class="ov hidden" id="after"><div class="card">
+  <div id="resline" class="res">VÕITSID</div>
+  <p id="ressub" class="mut"></p>
+  <div class="stats" id="stats"></div>
+  <h2>Mida parandada</h2><div id="tips"></div>
+  <p id="strong" class="mut"></p>
+  <button class="go" id="next">Järgmine raund</button> <button class="go alt" id="tomenu">Menüü</button>
+</div></div>
+
+<script>
+{
+const M = window.MCPVP;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const store = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+const cfg = Object.assign({ level: "keskmine", sens: 1, ping: 60, assist: false }, store.get("pvp_cfg", {}));
+let policy = null, sim = null, hz = null, running = false, score = [0, 0];
+
+// ---------------------------------------------------------------- menu
+function syncMenu() {
+  document.querySelectorAll("#lvls button").forEach(b => b.classList.toggle("sel", b.dataset.l === cfg.level));
+  $("sens").value = cfg.sens; $("sensv").textContent = (+cfg.sens).toFixed(1);
+  $("ping").value = cfg.ping; $("pingv").textContent = cfg.ping;
+  $("assist").textContent = "Sihiabi: " + (cfg.assist ? "sees" : "väljas"); $("assist").classList.toggle("sel", cfg.assist);
+  $("lvlname").textContent = cfg.level; store.set("pvp_cfg", cfg);
+}
+document.querySelectorAll("#lvls button").forEach(b => b.onclick = () => { cfg.level = b.dataset.l; syncMenu(); });
+$("sens").oninput = e => { cfg.sens = +e.target.value; syncMenu(); };
+$("ping").oninput = e => { cfg.ping = +e.target.value; syncMenu(); };
+$("assist").onclick = () => { cfg.assist = !cfg.assist; syncMenu(); };
+syncMenu();
+
+async function loadPolicy() {
+  if (policy) return policy;
+  $("loadmsg").textContent = "Laen boti aju…";
+  const r = await fetch("weights.bin");
+  const total = +r.headers.get("Content-Length") || 492604;
+  const reader = r.body.getReader(); const chunks = []; let got = 0;
+  for (;;) { const { done, value } = await reader.read(); if (done) break; chunks.push(value); got += value.length;
+    $("loadmsg").textContent = `Laen boti aju… ${Math.min(100, Math.round(got / total * 100))}%`; }
+  const buf = new Uint8Array(got); let o = 0; for (const c of chunks) { buf.set(c, o); o += c.length; }
+  policy = new M.Policy(buf.buffer); $("loadmsg").textContent = "";
+  return policy;
+}
+$("start").onclick = async () => {
+  try { await loadPolicy(); } catch (e) { $("loadmsg").textContent = "Boti aju laadimine ebaõnnestus. Laadi leht uuesti."; return; }
+  $("menu").classList.add("hidden"); newRound();
+  if (!isTouch) try { renderer.domElement.requestPointerLock(); } catch (e) {}
+};
+$("next").onclick = () => { $("after").classList.add("hidden"); newRound(); if (!isTouch) try { renderer.domElement.requestPointerLock(); } catch (e) {} };
+$("tomenu").onclick = () => { $("after").classList.add("hidden"); $("menu").classList.remove("hidden"); renderHist(); };
+
+// ---------------------------------------------------------------- three.js scene
+const renderer = new THREE.WebGLRenderer({ canvas: $("c"), antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x8ec5ff); scene.fog = new THREE.Fog(0x8ec5ff, 18, 40);
+const camera = new THREE.PerspectiveCamera(75, 1, 0.05, 100); camera.rotation.order = "YXZ";
+scene.add(camera);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x556644, 0.75));
+const sun = new THREE.DirectionalLight(0xffffff, 0.7); sun.position.set(6, 12, 4); scene.add(sun);
+function pixTex(base, noise, seed) {
+  const c = document.createElement("canvas"); c.width = c.height = 16; const g = c.getContext("2d");
+  let s = seed; const r = () => (s = s * 16807 % 2147483647) / 2147483647;
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+    const k = 1 + (r() - 0.5) * noise; g.fillStyle = `rgb(${base.map(v => Math.min(255, v * k | 0)).join(",")})`; g.fillRect(x, y, 1, 1);
+  }
+  const t = new THREE.CanvasTexture(c); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; return t;
+}
+const grassTex = pixTex([95, 168, 58], 0.35, 7); grassTex.wrapS = grassTex.wrapT = THREE.RepeatWrapping; grassTex.repeat.set(24, 24);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(24, 24), new THREE.MeshLambertMaterial({ map: grassTex }));
+ground.rotation.x = -Math.PI / 2; scene.add(ground);
+const blockMats = { stone: new THREE.MeshLambertMaterial({ map: pixTex([128, 128, 128], 0.4, 3) }),
+  wood: new THREE.MeshLambertMaterial({ map: pixTex([168, 128, 74], 0.3, 11) }) };
+let blocks = [];
+function buildTerrain(H) {
+  blocks.forEach(b => scene.remove(b)); blocks = [];
+  const geo = new THREE.BoxGeometry(1, 1, 1); let n = { stone: 0, wood: 0 };
+  for (let i = 0; i < M.G; i++) for (let j = 0; j < M.G; j++) { const h = H[i][j]; if (h > 0) n[h >= 4 ? "stone" : "wood"] += h; }
+  for (const k of ["stone", "wood"]) {
+    const im = new THREE.InstancedMesh(geo, blockMats[k], Math.max(n[k], 1)); let c = 0; const m4 = new THREE.Matrix4();
+    for (let i = 0; i < M.G; i++) for (let j = 0; j < M.G; j++) {
+      const h = H[i][j]; if (!h || (h >= 4) !== (k === "stone")) continue;
+      for (let y = 0; y < h; y++) { m4.makeTranslation(i - M.ARENA - 1 + 0.5, y + 0.5, j - M.ARENA - 1 + 0.5); im.setMatrixAt(c++, m4); }
+    }
+    im.count = c; scene.add(im); blocks.push(im);
+  }
+}
+// bot: blocky player in diamond armour
+const mat = c => new THREE.MeshLambertMaterial({ color: c });
+const dia = mat(0x3fe0d0), diaD = mat(0x2bb3a6), skin = mat(0xc89a72), dark = mat(0x2a2a2a), blade = mat(0x9ff6ff);
+function box(w, h, d, m, x, y, z, parent) { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); parent.add(b); return b; }
+const bot = new THREE.Group(); scene.add(bot);
+const legL = new THREE.Group(), legR = new THREE.Group(), armR = new THREE.Group(), armL = new THREE.Group();
+legL.position.set(-0.125, 0.75, 0); legR.position.set(0.125, 0.75, 0); armR.position.set(0.37, 1.45, 0); armL.position.set(-0.37, 1.45, 0);
+[legL, legR, armR, armL].forEach(g => bot.add(g));
+box(0.24, 0.75, 0.24, diaD, 0, -0.375, 0, legL); box(0.24, 0.75, 0.24, diaD, 0, -0.375, 0, legR);
+box(0.5, 0.75, 0.27, dia, 0, 1.125, 0, bot);
+box(0.24, 0.72, 0.24, dia, 0, -0.33, 0, armR); box(0.24, 0.72, 0.24, dia, 0, -0.33, 0, armL);
+const sword = new THREE.Group(); sword.position.set(0, -0.65, -0.15); armR.add(sword);
+box(0.05, 0.05, 0.25, dark, 0, 0, 0.05, sword); box(0.07, 0.07, 0.9, blade, 0, 0, -0.5, sword);
+const head = new THREE.Group(); head.position.set(0, 1.5, 0); bot.add(head);
+box(0.5, 0.5, 0.5, skin, 0, 0.25, 0, head); box(0.54, 0.22, 0.54, dia, 0, 0.42, 0, head);
+box(0.08, 0.06, 0.02, dark, -0.11, 0.24, -0.26, head); box(0.08, 0.06, 0.02, dark, 0.11, 0.24, -0.26, head);
+const botMats = [dia, diaD, skin];
+// first-person sword
+const vm = new THREE.Group(); camera.add(vm); vm.position.set(0.36, -0.34, -0.62);
+box(0.04, 0.04, 0.16, dark, 0, 0, 0.08, vm); box(0.12, 0.04, 0.03, dark, 0, 0, 0, vm); box(0.05, 0.03, 0.5, blade, 0, 0, -0.25, vm); vm.rotation.set(0.35, 0.35, 0);
+// crit particles
+const parts = [];
+function burst(p, n, color) {
+  for (let i = 0; i < n; i++) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.06), mat(color));
+    m.position.set(p[0], p[1] + 1 + Math.random() * 0.6, p[2]); scene.add(m);
+    parts.push({ m, v: [(Math.random() - .5) * .12, Math.random() * .1, (Math.random() - .5) * .12], life: 18 }); }
+}
+function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+addEventListener("resize", resize); resize();
+
+// ---------------------------------------------------------------- input
+const isTouch = matchMedia("(pointer:coarse)").matches || "ontouchstart" in window;
+if (!isTouch) { $("joy").classList.add("hidden"); $("btns").classList.add("hidden"); }
+const inp = { mx: 0, my: 0, jump: false, sprint: false, attackQ: false, keys: {} };
+let liveYaw = 0, pitch = 0;
+const look = dx => { liveYaw = M.wrap(liveYaw - dx * 0.0055 * cfg.sens); };
+const lookY = dy => { pitch = Math.max(-1.2, Math.min(1.2, pitch - dy * 0.0045 * cfg.sens)); };
+// keyboard + mouse
+addEventListener("keydown", e => { inp.keys[e.code] = true; if (e.code === "Space") e.preventDefault(); });
+addEventListener("keyup", e => { inp.keys[e.code] = false; });
+document.addEventListener("mousemove", e => { if (document.pointerLockElement === renderer.domElement && running) { look(e.movementX); lookY(e.movementY); } });
+renderer.domElement.addEventListener("mousedown", e => { if (!isTouch && running) { if (document.pointerLockElement !== renderer.domElement) renderer.domElement.requestPointerLock(); else inp.attackQ = true; } });
+// touch: joystick, look area, buttons
+const touches = {};
+const joy = $("joy"), knob = $("knob");
+function joyMove(t) {
+  const r = joy.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  let dx = t.clientX - cx, dy = t.clientY - cy; const R = r.width / 2, d = Math.hypot(dx, dy);
+  if (d > R) { dx *= R / d; dy *= R / d; }
+  knob.style.transform = `translate(${dx}px,${dy}px)`; inp.mx = dx / R; inp.my = -dy / R;
+}
+function onStart(e) {
+  if (!running) return;
+  for (const t of e.changedTouches) {
+    const el = document.elementFromPoint(t.clientX, t.clientY);
+    if (el && el.closest("#joy")) { touches[t.identifier] = { k: "joy" }; joyMove(t); }
+    else if (el && el.id === "batk") { touches[t.identifier] = { k: "btn" }; inp.attackQ = true; }
+    else if (el && el.id === "bjump") { touches[t.identifier] = { k: "jump" }; inp.jump = true; }
+    else if (el && el.id === "bsprint") { touches[t.identifier] = { k: "btn" }; inp.sprint = !inp.sprint; $("bsprint").classList.toggle("on", inp.sprint); }
+    else touches[t.identifier] = { k: "look", x: t.clientX, y: t.clientY, sx: t.clientX, sy: t.clientY, t0: performance.now(), moved: 0 };
+  }
+  e.preventDefault();
+}
+function onMove(e) {
+  for (const t of e.changedTouches) { const s = touches[t.identifier]; if (!s) continue;
+    if (s.k === "joy") joyMove(t);
+    else if (s.k === "look") { look(t.clientX - s.x); lookY(t.clientY - s.y); s.moved += Math.abs(t.clientX - s.x) + Math.abs(t.clientY - s.y); s.x = t.clientX; s.y = t.clientY; } }
+  e.preventDefault();
+}
+function onEnd(e) {
+  for (const t of e.changedTouches) { const s = touches[t.identifier]; if (!s) continue;
+    if (s.k === "joy") { inp.mx = inp.my = 0; knob.style.transform = ""; }
+    if (s.k === "jump") inp.jump = false;
+    if (s.k === "look" && s.moved < 12 && performance.now() - s.t0 < 250) inp.attackQ = true; // tap = hit
+    delete touches[t.identifier]; }
+}
+document.addEventListener("touchstart", onStart, { passive: false });
+document.addEventListener("touchmove", onMove, { passive: false });
+document.addEventListener("touchend", onEnd); document.addEventListener("touchcancel", onEnd);
+
+function myAction() {
+  const k = inp.keys;
+  let f = inp.my, s = inp.mx;
+  if (k.KeyW) f = 1; if (k.KeyS) f = -1; if (k.KeyA) s = -1; if (k.KeyD) s = 1;
+  const fwd = f > 0.35 ? 2 : f < -0.35 ? 0 : 1, strafe = s < -0.35 ? 0 : s > 0.35 ? 2 : 1;
+  const sprint = (k.ControlLeft || k.ControlRight || k.ShiftLeft || inp.sprint) ? 1 : 0;
+  const jump = (k.Space || inp.jump) ? 1 : 0;
+  const attack = inp.attackQ ? 1 : 0; inp.attackQ = false;
+  return { fwd, strafe, jump, sprint, attack, yaw: M.wrap(liveYaw - sim.P[0].yaw) };
+}
+
+// ---------------------------------------------------------------- coach
+const C = { reset() { Object.assign(this, { ticks: 0, combat: 0, swings: 0, early: 0, hits: 0, crit: 0, sprintHits: 0, wtapOk: 0, wtapCh: 0,
+  strafe: 0, still: 0, aim: [], reach: [], botReach: [], botHits: 0, combos: 0, streak: 0, maxCombo: 0, jr: 0, jrCh: 0, jrPend: -1,
+  ex: 0, first: 0, lastHit: 99, sinceSwing: 99, sinceMyHit: 99, released: false, dmgDealt: 0, dmgTaken: 0 }); } };
+function coachTick(a) {
+  const p = sim.P[0], o = sim.seen(0); C.ticks++; C.sinceSwing++; C.sinceMyHit++; C.lastHit++;
+  const dx = o.pos[0] - p.pos[0], dz = o.pos[2] - p.pos[2], d = Math.hypot(dx, dz), ux = dx / (d || 1), uz = dz / (d || 1);
+  const lat = Math.abs(p.vel[0] * -uz + p.vel[2] * ux);
+  if (d < 4.5) { C.combat++; if (lat > 0.08) C.strafe++; if (Math.hypot(p.vel[0], p.vel[2]) < 0.03) C.still++;
+    C.aim.push(Math.abs(M.wrap(Math.atan2(-dx, -dz) - p.yaw)) * 180 / Math.PI); }
+  if (!p.sprint && C.sinceMyHit < 12) C.released = true;
+  const me = sim.hitLog[0], bo = sim.hitLog[1];
+  if (me.swing) { C.swings++; if (C.sinceSwing < 12.5 * 0.85) C.early++; C.sinceSwing = 0; }
+  if (me.hit) {
+    if (C.lastHit >= 40) { C.ex++; C.first++; }
+    C.hits++; C.reach.push(d); if (me.crit) C.crit++; if (me.sprint) C.sprintHits++;
+    if (C.sinceMyHit < 30) { C.wtapCh++; if (C.released && me.sprint) C.wtapOk++; }
+    C.released = false; C.sinceMyHit = 0; C.lastHit = 0; C.streak = 0;
+  }
+  if (bo.hit && bo.landed !== false) {
+    if (C.lastHit >= 40) C.ex++;
+    C.botHits++; C.botReach.push(d); C.streak++; if (C.streak === 3) C.combos++; C.maxCombo = Math.max(C.maxCombo, C.streak);
+    C.lastHit = 0; if (p.ground) { C.jrCh++; C.jrPend = 4; }
+  }
+  if (C.jrPend >= 0) { if (a.jump && p.ground || p.vel[1] > 0.25) { C.jr++; C.jrPend = -1; } else C.jrPend--; }
+  C.dmgDealt += Math.max(sim.dmg[1], 0); C.dmgTaken += Math.max(sim.dmg[0], 0);
+}
+const pct = (a, b) => b ? Math.round(100 * a / b) : null;
+const med = x => x.length ? +(x.slice().sort((a, b) => a - b)[x.length >> 1]).toFixed(2) : null;
+function summary(won) {
+  return { time: Date.now(), won, level: cfg.level, hits: C.hits, botHits: C.botHits, accuracy: pct(C.hits, C.swings), spam: pct(C.early, C.swings),
+    crit: pct(C.crit, C.hits), sprint_hits: pct(C.sprintHits, C.hits), wtap: pct(C.wtapOk, C.wtapCh), strafe: pct(C.strafe, C.combat),
+    still: pct(C.still, C.combat), aim_err: C.aim.length ? Math.round(med(C.aim)) : null, reach: med(C.reach), bot_reach: med(C.botReach),
+    first_hit: pct(C.first, C.ex), combos_taken: C.combos, jump_reset: pct(C.jr, C.jrCh), dmg: Math.round(C.dmgDealt), taken: Math.round(C.dmgTaken),
+    secs: Math.round(C.ticks / 20) };
+}
+const RULES = [
+  ["accuracy", v => v < 60, v => (60 - v) / 20, "Mööda löömine", "Sa lööd palju mööda. Hoia rist vastase keha keskel ja löö alles siis, kui ta on ~3 ploki kaugusel. Treeni: liigu tema ümber ja hoia vaade pidevalt tema peal."],
+  ["spam", v => v > 25, v => (v - 25) / 15, "Klikkide spämmimine", "Klikid enne, kui mõõk on laetud (valge riba risti all). Poolik löök teeb vähe kahju: oota, kuni riba on täis, ja löö siis."],
+  ["wtap", v => v < 40, v => (40 - v) / 20, "Ei tee W-tappi", "Pärast lööki lase liikumine (W) korraks lahti ja vajuta uuesti. Nii saad iga löögiga sprindi tagasilöögi ja vastane lendab kaugemale."],
+  ["sprint_hits", v => v < 40, v => (40 - v) / 20, "Vähe sprindilööke", "Enamik su lööke on ilma sprindita. Jookse sisse sprindiga: sprindilöök lükkab vastase kaugemale."],
+  ["strafe", v => v < 35, v => (35 - v) / 15, "Liigud sirgjooneliselt", "Tuled otse peale ja oled kerge sihtmärk. Liigu külje peale (A/D või pöial küljele) ja vaheta suunda iga 0,5–1 s järel."],
+  ["still", v => v > 15, v => (v - 15) / 10, "Seisad paigal", "Võitluses seisad sageli paigal. Ole kogu aeg liikumises."],
+  ["aim_err", v => v > 12, v => (v - 12) / 8, "Sihtimine laiali", "Su vaade on vastasest keskmiselt kaugel. Langeta tundlikkust ja jälgi teda sujuvalt, mitte tõmblustega."],
+  ["first_hit", v => v < 45, v => (45 - v) / 20, "Kaotad esimese löögi", "Bot saab vahetuse esimese löögi. Tule sisse sprindiga ja diagonaalis ning löö kohe, kui ta ulatusse jõuab."],
+  ["reach_gap", v => v > 0.25, v => v / 0.3, "Lööd liiga lähedalt", "Bot lööb sind kaugemalt kui sina teda. Löö ~2,8–3 ploki pealt ja tee pärast lööki korraks S (s-tap), et vahemaa säiliks."],
+  ["combos_taken", v => v >= 2, v => v / 2, "Jääd kombosse", "Bot lööb sind mitu korda järjest. Kui saad löögi, liigu kohe külje peale ja hüppa löögi hetkel (jump reset)."],
+  ["jump_reset", v => v < 20, v => (20 - v) / 20 * 0.7, "Ei tee jump resetti", "Kui sind lüüakse, hüppa täpselt löögi hetkel: tagasilöök on väiksem ja pääsed kombost välja."],
+  ["crit", v => v < 8, () => 0.4, "Kriitilisi lööke pole", "Hüppa ja löö kukkumise ajal (ilma sprindita): kriitiline löök teeb 1,5× kahju."],
+];
+function tips(r, top = 3) {
+  const v = Object.assign({}, r); if (r.reach != null && r.bot_reach != null) v.reach_gap = r.bot_reach - r.reach;
+  return RULES.filter(([k, bad]) => v[k] != null && bad(v[k])).map(([k, , sev, t, fx]) => [Math.min(sev(v[k]), 3), t, fx]).sort((a, b) => b[0] - a[0]).slice(0, top);
+}
+function strengths(r) {
+  const s = []; if (r.accuracy >= 70) s.push(`hea täpsus (${r.accuracy}%)`); if (r.wtap >= 60) s.push(`w-tap (${r.wtap}%)`);
+  if (r.strafe >= 55) s.push(`hea strafe (${r.strafe}%)`); if (r.first_hit >= 60) s.push(`saad esimese löögi (${r.first_hit}%)`);
+  if (r.spam != null && r.spam <= 10) s.push("ootad cooldowni ära"); return s;
+}
+const f = (v, u = "%") => v == null ? "–" : v + u;
+function showAfter(r) {
+  const h = store.get("pvp_hist", []); h.push(r); store.set("pvp_hist", h.slice(-200));
+  $("resline").textContent = r.won === 1 ? "VÕITSID" : r.won === 0 ? "KAOTASID" : "VIIK";
+  $("resline").className = "res " + (r.won === 1 ? "w" : "l");
+  $("ressub").textContent = `Skoor ${score[0]} : ${score[1]} · ${r.secs} s · sinu lööke ${r.hits}, boti ${r.botHits} · tegid ${r.dmg} kahju, said ${r.taken}`;
+  const st = [["Täpsus", f(r.accuracy)], ["W-tap", f(r.wtap)], ["Sprindilöögid", f(r.sprint_hits)], ["Crit", f(r.crit)], ["Strafe", f(r.strafe)],
+    ["Spämm", f(r.spam)], ["Sihtimise viga", f(r.aim_err, "°")], ["Löögikaugus", f(r.reach, " pl")], ["Boti löögikaugus", f(r.bot_reach, " pl")],
+    ["Esimene löök", f(r.first_hit)], ["Jump reset", f(r.jump_reset)], ["Kombosid said", f(r.combos_taken, "")]];
+  $("stats").innerHTML = st.map(([a, b]) => `<div class="st"><b>${esc(b)}</b><span>${esc(a)}</span></div>`).join("");
+  const t = tips(r);
+  $("tips").innerHTML = t.length ? t.map(([, a, b], i) => `<div class="tip"><b>${i + 1}. ${esc(a)}</b>${esc(b)}</div>`).join("") : "<p>Selles raundis suuri vigu ei olnud. Proovi raskemat taset.</p>";
+  const s = strengths(r); $("strong").textContent = s.length ? "Tugevused: " + s.join(", ") : "";
+  $("after").classList.remove("hidden");
+}
+function renderHist() {
+  const h = store.get("pvp_hist", []);
+  if (!h.length) { $("hist").textContent = "Raunde pole veel mängitud."; return; }
+  const last = h.slice(-10), prev = h.slice(-20, -10), avg = (a, k) => { const v = a.map(r => r[k]).filter(x => x != null); return v.length ? Math.round(v.reduce((x, y) => x + y, 0) / v.length) : null; };
+  const wins = last.filter(r => r.won === 1).length;
+  const agg = {}; for (const [k] of RULES) agg[k] = avg(last, k);
+  const rg = last.filter(r => r.reach != null && r.bot_reach != null); if (rg.length) agg.reach = 0, agg.bot_reach = rg.reduce((a, r) => a + r.bot_reach - r.reach, 0) / rg.length;
+  const row = (lab, k, up) => { const a = avg(last, k), b = avg(prev, k); const ch = a != null && b != null ? a - b : null;
+    const good = ch == null ? "" : ((ch >= 0) === up ? "color:var(--good)" : "color:var(--red)");
+    return `<div class="st"><b>${esc(f(a))}</b><span>${esc(lab)}${ch != null ? ` <span style="${good}">${ch >= 0 ? "+" : ""}${ch}</span>` : ""}</span></div>`; };
+  const t = tips(agg, 3);
+  $("hist").innerHTML = `<p>${h.length} raundi kokku · viimasest 10-st võitsid ${wins}.</p><div class="stats">${row("Täpsus", "accuracy", true)}${row("W-tap", "wtap", true)}${row("Strafe", "strafe", true)}${row("Esimene löök", "first_hit", true)}${row("Spämm", "spam", false)}</div>` +
+    (t.length ? `<p style="margin-top:10px">Praegu suurimad nõrkused: ${t.map(x => esc(x[1])).join(", ")}.</p>` : "");
+}
+renderHist();
+
+// ---------------------------------------------------------------- game loop
+let prevMe = null, prevBot = null, acc = 0, last = performance.now(), swingT = 0, botSwingT = 0, botSwingQ = [];
+function newRound() {
+  sim = new M.Sim({ ping: cfg.ping, aimBonus: cfg.assist ? 0.25 : 0 });
+  hz = hz || new M.Humanizer(cfg.level); hz.setLevel(cfg.level); hz.buf = null; hz.fresh();
+  liveYaw = sim.P[0].yaw; pitch = 0; C.reset(); buildTerrain(sim.H);
+  prevMe = sim.P[0].pos.slice(); prevBot = sim.seen(0).pos.slice(); botSwingQ = [];
+  running = true; acc = 0; last = performance.now(); $("lvlname").textContent = cfg.level;
+}
+function tick() {
+  const a0 = myAction();
+  const x = hz.observe(sim.obs(1)); const a1 = hz.toRaw(x, policy.act(x));
+  prevMe = sim.P[0].pos.slice(); prevBot = sim.seen(0).pos.slice();
+  sim.step([a0, a1]);
+  coachTick(a0);
+  const me = sim.hitLog[0], bo = sim.hitLog[1];
+  if (a0.attack) swingT = 6;
+  if (bo.swing) botSwingQ.push(sim.obsLag[0]);
+  botSwingQ = botSwingQ.map(t => t - 1); if (botSwingQ.length && botSwingQ[0] <= 0) { botSwingQ.shift(); botSwingT = 6; }
+  if (me.hit) { $("hitmark").style.opacity = 1; setTimeout(() => $("hitmark").style.opacity = 0, 120);
+    burst(sim.P[1].pos, me.crit ? 14 : 5, me.crit ? 0xffffff : 0xaa2222); }
+  if (bo.hit && bo.landed) { $("flash").style.opacity = .28; setTimeout(() => $("flash").style.opacity = 0, 140); }
+  if (sim.done || sim.t >= 1800) {
+    running = false;
+    let won = sim.winner === 0 ? 1 : sim.winner === 1 ? 0 : (sim.P[0].hp > sim.P[1].hp ? 1 : sim.P[0].hp < sim.P[1].hp ? 0 : -1);
+    if (won === 1) score[0]++; else if (won === 0) score[1]++;
+    $("score").textContent = `${score[0]} : ${score[1]}`;
+    if (document.pointerLockElement) document.exitPointerLock();
+    setTimeout(() => showAfter(summary(won)), 400);
+  }
+}
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(now - last, 250); last = now;
+  if (running) { acc += dt; while (acc >= 50 && running) { tick(); acc -= 50; } }
+  if (!sim) { camera.position.set(0, 3, 8); camera.rotation.set(-0.2, 0, 0); renderer.render(scene, camera); return; }
+  const al = running ? acc / 50 : 1, me = sim.P[0], so = sim.seen(0);
+  const lerp = (a, b) => a.map((v, i) => v + (b[i] - v) * al);
+  const mp = lerp(prevMe, me.pos), bp = lerp(prevBot, so.pos);
+  camera.position.set(mp[0], mp[1] + M.EYE, mp[2]); camera.rotation.set(pitch, liveYaw, 0);
+  bot.position.set(bp[0], bp[1], bp[2]); bot.rotation.y = so.yaw;
+  const sp = Math.hypot(so.vel[0], so.vel[2]), ph = now / 90;
+  legL.rotation.x = Math.sin(ph) * Math.min(sp * 5, 0.8); legR.rotation.x = -legL.rotation.x; armL.rotation.x = -legL.rotation.x * 0.6;
+  armR.rotation.x = botSwingT > 0 ? -1.6 + (6 - botSwingT) * 0.25 : legL.rotation.x * 0.4;
+  if (botSwingT > 0 && dt) botSwingT = Math.max(0, botSwingT - dt / 50);
+  const hurt = so.misc[4] > 0; botMats.forEach(m => m.emissive.setHex(hurt ? 0x660000 : 0x000000));
+  vm.rotation.x = 0.35 - (swingT > 0 ? Math.sin((6 - swingT) / 6 * Math.PI) * 1.1 : 0); if (swingT > 0) swingT = Math.max(0, swingT - dt / 50);
+  for (let i = parts.length - 1; i >= 0; i--) { const q = parts[i]; q.m.position.x += q.v[0]; q.m.position.y += q.v[1]; q.m.position.z += q.v[2]; q.v[1] -= 0.006;
+    if (--q.life <= 0) { scene.remove(q.m); parts.splice(i, 1); } }
+  $("myhp").textContent = Math.ceil(me.hp); $("mybar").style.width = Math.max(0, me.hp / 20 * 100) + "%";
+  const bh = sim.P[1].hp; $("bothp").textContent = Math.ceil(bh); $("botbar").style.width = Math.max(0, bh / 20 * 100) + "%";
+  $("cdi").style.width = Math.round(Math.min((me.sinceCmd + 0.5) / 12.5, 1) * 100) + "%";
+  $("timer").textContent = Math.max(0, Math.ceil((1800 - sim.t) / 20));
+  renderer.render(scene, camera);
+}
+window.__pvp = () => sim;
+requestAnimationFrame(frame);
+document.addEventListener("visibilitychange", () => { last = performance.now(); acc = 0; });
+}
+</script>
+</body></html>
