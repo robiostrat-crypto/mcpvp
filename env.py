@@ -351,12 +351,17 @@ class PvPEnv:
             self._server_hit(a, b)
         self._apply_knockback()
 
-        # movement input in world frame
+        # vanilla LivingEntity.tickMovement/travel order: tiny velocities are zeroed, jump() runs, then travel()
+        # picks acceleration AND friction from onGround at the START of the tick (so the jump tick and the tick a
+        # grounded player takes knockback use ground friction 0.546, the landing tick uses air friction 0.91)
+        self.vel[..., [0, 2]] = np.where(np.abs(self.vel[..., [0, 2]]) < 0.003, 0, self.vel[..., [0, 2]])
+        g0 = self.ground.copy()
+        # movement input in world frame; the client normalizes WASD and scales it by 0.98
         s, c = np.sin(self.yaw), np.cos(self.yaw)
         ix = fwd * -s + strafe * c
         iz = fwd * -c + strafe * -s
-        norm = np.maximum(np.sqrt(ix ** 2 + iz ** 2), 1.0)
-        accel = np.where(self.ground, GROUND_ACCEL, AIR_ACCEL) * np.where(self.sprint, SPRINT_MULT, 1.0)
+        norm = np.maximum(np.sqrt(ix ** 2 + iz ** 2), 1.0) / 0.98
+        accel = np.where(g0, GROUND_ACCEL, AIR_ACCEL) * np.where(self.sprint, SPRINT_MULT, 1.0)
         self.vel[..., 0] += ix / norm * accel
         self.vel[..., 2] += iz / norm * accel
 
@@ -382,7 +387,7 @@ class PvPEnv:
         landed = self.pos[..., 1] <= floor
         self.pos[..., 1] = np.maximum(self.pos[..., 1], floor)
         self.ground = landed
-        fr = np.where(self.ground, GROUND_FRICTION, AIR_FRICTION)
+        fr = np.where(g0, GROUND_FRICTION, AIR_FRICTION)
         self.vel[..., 0] *= fr
         self.vel[..., 2] *= fr
         self.vel[..., 1] = np.where(landed, 0, (self.vel[..., 1] - GRAVITY) * DRAG_Y)

@@ -103,6 +103,14 @@ if __name__ == "__main__":
         if pick("checkpoints_tipp", "tipp"): restart_bot(1.5)
         log("stage 2: level kiire, ping 0-120")
         train("checkpoints_kiire", "kiire", 150e6, ping="0,120")
+    if "--stage4" in sys.argv:
+        # stage 4: vanilla friction order fix (sprint-jumping was ~60% too fast in the air, measured against
+        # games.jsonl) -> retrain at tipp so only the physics changes; no jump cost needed
+        log("stage 4: tipp, ping 0-120, vanilla jump friction")
+        train("checkpoints_v4", "tipp", 100e6, ping="0,120")
+        archive_while("checkpoints_v4", "train_checkpoints_v4.log")
+        if pick("checkpoints_v4", "tipp"): restart_bot(1.5)
+        log("done"); sys.exit()
     if "--stage3" in sys.argv:
         # stage 3: vanilla sprint knockback fix + combo opponent + jump cost (the bot jumped ~90% of the time and
         # got comboed in the air by the user); faster reaction and LAN ping as in stage 2
