@@ -124,14 +124,27 @@ function render() {
   const nm = k => ({rush:"inimlik rush",strafe:"inimlik strafe",stap:"inimlik s-tap",wtap:"inimlik w-tap",crit:"inimlik crit",mix:"inimlik segu",
     Raggro:"robot-aimbot aggro",Rstrafer:"robot-aimbot strafer",Rjumper:"robot-aimbot jumper",
     h_rush:"inimlik rush",h_strafe:"inimlik strafe",h_stap:"inimlik s-tap",h_wtap:"inimlik w-tap",h_crit:"inimlik crit",h_mix:"inimlik segu",
-    r_aggro:"aimbot aggro 100%",r_aggro60:"aimbot aggro 60%",r_aggro80:"aimbot aggro 80%",r_strafer60:"aimbot strafer 60%",r_strafer80:"aimbot strafer 80%",r_jumper60:"aimbot jumper 60%",r_jumper80:"aimbot jumper 80%",Raggro80:"aimbot aggro 80%",Raggro60:"aimbot aggro 60%",r_strafer:"aimbot strafer 100%",r_jumper:"aimbot jumper 100%",pro_robot:"robotmudel (eelmine tugevaim)"})[k] || (String(k).startsWith("snap") ? "ise (" + k + ")" : k);
+    r_aggro:"aimbot aggro 100%",r_aggro60:"aimbot aggro 60%",r_aggro80:"aimbot aggro 80%",r_strafer60:"aimbot strafer 60%",r_strafer80:"aimbot strafer 80%",r_jumper60:"aimbot jumper 60%",r_jumper80:"aimbot jumper 80%",Raggro80:"aimbot aggro 80%",Raggro60:"aimbot aggro 60%",r_strafer:"aimbot strafer 100%",r_jumper:"aimbot jumper 100%",pro_robot:"robotmudel (eelmine tugevaim)"})[k] || (String(k).startsWith("snap") ? "ise (vanem versioon)" : k);
   const src = [...runs].reverse().find(r => r.opponents && Object.keys(r.opponents).length) || {};
   const opp = Object.entries(src.opponents || {});
   $("styles").innerHTML = (opp.length ? `<p class="note">${esc(src.name)}, viimane hindamine (võit / kaotus):</p>` : `<p class="note">Esimene hindamine tuleb ~7 min pärast käivitust.</p>`) +
     opp.map(([k, [w, l]]) => `<div class="row"><span style="font-size:14px">${esc(nm(k))}</span><div class="t" style="display:flex"><i style="width:${(w*100).toFixed(0)}%;background:var(--good)"></i><i style="width:${(l*100).toFixed(0)}%;background:var(--bad);margin-left:auto"></i></div><b>${pct(w)}</b></div>`).join("") +
-    (Object.keys(cur.mix || {}).length ? `<h3 style="margin-top:18px">Kõik treeningvastased</h3><p class="note">Võidu tõenäosus treeningus (Elo järgi) · osa mängudest, mis selle vastase vastu läheb (valitakse selle järgi, kes õpetab kõige rohkem):</p>` +
-      Object.entries(cur.mix).map(([k, v]) => { const wp = (cur.winp || {})[k];
-        return `<div class="row" style="grid-template-columns:11em minmax(0,1fr) 3.2em 3.2em"><span style="font-size:14px">${esc(nm(k))}</span><div class="t"><i style="width:${wp == null ? 0 : (wp * 100).toFixed(0)}%;background:var(--good)"></i></div><b>${wp == null ? "–" : pct(wp)}</b><b class="note">${Math.round(v * 100)}%</b></div>`; }).join("") : "") +
+    (() => {
+      const ALL = [
+        ["h_rush", "jookseb otse peale ja lööb, inimliku reaktsiooni ja aimiga"], ["h_strafe", "liigub löömise ajal külgsuunas"],
+        ["h_stap", "teeb pärast lööki s-tapi (taganeb korraks)"], ["h_wtap", "teeb w-tapi, et saada sprindilööke"],
+        ["h_crit", "hüppab ja lööb kukkudes kriitilisi lööke"], ["h_mix", "kasutab juhuslikult kõiki tehnikaid"],
+        ["r_aggro60", "robot, jookseb peale, aim ±11°"], ["r_aggro80", "robot, jookseb peale, aim ±6°"], ["r_aggro", "robot, jookseb peale, täiuslik aim"],
+        ["r_strafer60", "robot, strafe'ib, aim ±11°"], ["r_strafer80", "robot, strafe'ib, aim ±6°"], ["r_strafer", "robot, strafe'ib, täiuslik aim"],
+        ["r_jumper60", "robot, hüppab ja crit'ib, aim ±11°"], ["r_jumper80", "robot, hüppab ja crit'ib, aim ±6°"], ["r_jumper", "robot, hüppab ja crit'ib, täiuslik aim"],
+        ["pro_robot", "eelmine tugevaim RL-bot ilma inimlikkuse piiranguteta"], ["snap", "bot ise: enda vanemad versioonid (self-play)"]];
+      const mix = cur.mix || {}, wp = cur.winp || {};
+      const snapKey = Object.keys(mix).find(k => k.startsWith("snap"));
+      const has = Object.keys(mix).length > 0;
+      return `<h3 style="margin-top:18px">Kõik treeningvastased</h3><p class="note">${has ? "Võidu tõenäosus treeningus (Elo järgi) ja osa mängudest selle vastase vastu. Vastased valitakse selle järgi, kes õpetab kõige rohkem." : "Numbrid ilmuvad pärast esimest hindamist (~10 min pärast käivitust)."}</p>` +
+        ALL.map(([k, d]) => { const key = k === "snap" ? snapKey : k; const w = key ? wp[key] : null, m = key ? mix[key] : null;
+          return `<div style="padding:6px 0;border-bottom:1px solid var(--line)"><div class="row" style="grid-template-columns:11em minmax(0,1fr) 3.2em 3.2em;border:0;padding:0"><span style="font-size:14px;font-weight:600">${esc(nm(k === "snap" ? "snap" : k))}</span><div class="t"><i style="width:${w == null ? 0 : (w * 100).toFixed(0)}%;background:var(--good)"></i></div><b>${w == null ? "–" : pct(w)}</b><b class="note">${m == null ? "–" : Math.round(m * 100) + "%"}</b></div><div class="note">${esc(d)}</div></div>`; }).join("");
+    })() +
     (cur.running ? `<p class="note">Treeningmängudes praegu: võit ${pct(cur.train_win)}, kaotus ${pct(cur.train_loss)}.</p>` : "");
   if (data.final) $("final").textContent = data.final;
   draw();
