@@ -1,1 +1,1 @@
-checkpoints_h3/latest.pt 20261203_1502
+checkpoints_h3/latest.pt 20261203_1512
