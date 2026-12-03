@@ -34,14 +34,16 @@ Litsentsiga kontol (online-mode server): `--auth microsoft`.
 
 ### Treeni ise boti vastu (sparring + treener)
 ```bash
-python play.py model/pvp_bot_human.pt --host minu.server --name RLBot --target MinuNimi --level kerge --coach
+python play.py model/pvp_bot_human.pt --host minu.server --name RLBot --target MinuNimi --coach
 ```
-* `--level kerge | keskmine | raske` — boti reaktsiooniaeg, sihtimise täpsus ja klikkide ajastus. Alusta kergest.
+* `--level auto` (vaikimisi) — **raskus kohandub sinu järgi**: kui bot võidab, läheb ta kergemaks, kui sina võidad, raskemaks (eesmärk ~50% võite). Tase salvestub (`sparring_level.json`), nii et järgmine kord jätkad samalt tasemelt. Tase 0–100 näitab ka sinu arengut.
+* `--level algaja | kerge | keskmine | raske` või number 0..1 — fikseeritud raskus.
 * `--coach` — pärast igat raundi (keegi sureb) saad `/tell` sõnumiga tulemuse ja 3 suurimat nõrkust koos nõuandega;
   täisraport on terminalis ja `coach_report.html`-is (kõik raundid + areng graafikutena). Ajalugu: `coach_history.json`.
   `--coach-chat chat` saadab üldchati, `off` ei saada midagi.
 * Treener mõõdab: täpsus, klikkide spämm, w-tap, sprindilöögid, crit, strafe, paigal seismine, sihtimise viga,
   löögikaugus (sina vs bot), kes saab vahetuse esimese löögi, kombod, jump reset.
+* Iga suurima nõrkuse kohta annab treener **konkreetse harjutuse** ("Mida treenida").
 * `python coach.py report` — ehita raport ajaloost uuesti.
 
 ## Kuidas lõppmudel treeniti
