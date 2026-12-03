@@ -17,7 +17,9 @@ cands = files[::args.every] + ([files[-1]] if files and files[-1] not in files[:
 best, best_score = None, -9
 for f in cands:
     ev = evaluate(Policy.load(f), episodes=args.episodes, seed=777)
-    score = np.mean([w - l for w, l in ev.values()])
+    # sparring partner: human-like opponents count double, robotic aimbots once
+    wts = [1.0 if k.startswith("R") else 2.0 for k in ev]
+    score = np.average([w - l for w, l in ev.values()], weights=wts)
     print(f"{os.path.basename(f)}  margin {score:+.3f}  " +
           "  ".join(f"{k} {w:.2f}/{l:.2f}" for k, (w, l) in ev.items()), flush=True)
     if score > best_score:
