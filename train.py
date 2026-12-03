@@ -164,19 +164,38 @@ class League:
             del self.snaps[worst]
         self.p_bot = 0.4
 
+    def teach_weight(self, name):
+        """How much the agent can learn from this opponent. p = agent's expected win rate (Elo).
+        p(1-p) peaks at even matches (most informative games); (1-p)^2 keeps some pressure from
+        opponents it still loses to; the floor keeps every opponent in rotation (no forgetting)."""
+        p = self.elo.expected("agent", name)
+        return p * (1 - p) + 0.15 * (1 - p) ** 2 + 0.02
+
     def pick_snapshot(self):
-        """PFSP: weight snapshots by how likely the agent is to lose to them."""
+        """Pick the snapshot to play against this update, by how much it teaches."""
         if not self.snaps:
             return
         names = list(self.snaps)
-        w = np.array([(1 - self.elo.expected("agent", s)) ** 2 + 0.02 for s in names])
+        w = np.array([self.teach_weight(s) for s in names])
         w[-1] += w.sum() * 0.5  # keep plenty of games vs the most recent self
         self.cur_snap = names[self.rng.choice(len(names), p=w / w.sum())]
         self.net.load_state_dict(self.snaps[self.cur_snap])
 
+    def mix(self):
+        """Opponent distribution: bots and the current snapshot weighted by teach_weight.
+        Self-play keeps at least ~30% of the games once snapshots exist."""
+        w = np.array([self.teach_weight(b) for b in self.bot_ids])
+        w = w / w.sum()
+        if self.cur_snap is None:
+            return w
+        ws = 0.3
+        return np.append(w * (1 - ws), ws)
+
     def assign(self, idx):
-        bot = self.rng.integers(len(self.bot_ids), size=len(idx))
-        use_bot = (self.rng.random(len(idx)) < self.p_bot) | (self.cur_snap is None)
+        p = self.mix()
+        code = self.rng.choice(len(p), size=len(idx), p=p)
+        bot = np.where(code < len(self.bot_ids), code, 0)
+        use_bot = code < len(self.bot_ids)
         self.opp[idx] = np.where(use_bot, bot, self.SNAP)
         if self.hb is not None:
             self.hb.set(idx, np.where(use_bot & (bot < len(HB_IDS)), bot, 0))
@@ -503,6 +522,9 @@ def main():
             ev = evaluate(net)
             print("  EVAL " + "  ".join(f"{k} {w:.2f}/{l:.2f}" for k, (w, l) in ev.items())
                   + f"  | mean win {np.mean([w for w, _ in ev.values()]):.2f}", flush=True)
+            mx = league.mix()
+            names = league.bot_ids + ([league.cur_snap] if len(mx) > len(league.bot_ids) else [])
+            print("  MIX " + "  ".join(f"{n} {p:.2f}" for n, p in sorted(zip(names, mx), key=lambda t: -t[1])), flush=True)
     net.save(f"{args.out}/final.pt")
     json.dump(league.elo.r, open(f"{args.out}/elo.json", "w"), indent=1)
 
