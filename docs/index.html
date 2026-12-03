@@ -107,11 +107,11 @@ function render() {
   const cur = runs[runs.length - 1];
   const all = runs.flatMap(r => r.curve);
   const curW = cur.curve.length ? cur.curve[cur.curve.length - 1].w : null;
-  const lastW = curW != null ? curW : (cur.running ? cur.train_win : (all.length ? all[all.length - 1].w : null));
+  const lastW = curW != null ? curW : cur.train_win;
   const total = runs.reduce((a, r) => a + r.steps, 0);
   $("head").textContent = lastW == null ? "PvP boti treening" : curW != null ? `Bot võidab ${pct(lastW)} vastastest` : `Treeningus võidab ${pct(lastW)} mängudest`;
   $("dot").className = "dot " + (cur.running ? "on" : "off");
-  $("state").textContent = cur.running ? `${cur.name} käib` : (data.final ? "valmis" : `${cur.name} lõppes`);
+  $("state").textContent = cur.running ? `${cur.name} käib` : `${cur.name} seisab`;
   $("upd").textContent = data.updated || "–";
   const frac = Math.min(cur.steps / cur.total, 1);
   $("barfill").style.width = (frac * 100).toFixed(1) + "%";
