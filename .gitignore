@@ -9,3 +9,4 @@ checkpoints*/latest.pt
 checkpoints*/elo.json
 checkpoints*/final.pt
 checkpoints*/best.pt
+/progress.json
