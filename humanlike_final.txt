@@ -1,0 +1,19 @@
+  reaktsioon            160 ms     100/100
+  sihtimise viga          7.0°     100/100
+  pööramise kiirus      310°/s     100/100
+  sihtimise värin        2.7/s     100/100
+  kliki rütm (std)      298 ms     100/100
+  täpsus                   65%     100/100
+  klahvivahetused       11.2/s      73/100
+INIMLIKKUS: 96/100
+vs aggro: 8415 lööki, 201252 võitlustickki
+  strafe (külgsamm hoitud)        44.8% võitlusajast
+  strafe suuna vahetus           0.66 korda sekundis
+  tagasi (S) võitluses            61.5% võitlusajast
+  s-tap pärast lööki              79.0% löökidest
+  w-tap (sprint reset)             5.1% löökidest
+  sprindilöök                      6.1% löökidest
+  hüpe võitluses                  87.2% võitlusajast
+  kriitiline löök                 66.5% löökidest
+  ootab meelega (laetud+ulatus)    0.0%
+  löögivalik: hoia   0.1%  2.8   1.0%  2.95   4.7%  3.1  90.0%  ainult-crit   4.3%
