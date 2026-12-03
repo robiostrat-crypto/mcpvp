@@ -52,7 +52,7 @@ pre{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-r
 <section class="band"><div class="wrap">
   <p style="margin:0 0 10px"><a href="game/" style="color:var(--acc);font-weight:600">▶ Mängi boti vastu (telefonis)</a></p>
   <h1 id="head">Bot võidab inimlike vastaste vastu</h1>
-  <p class="sub"><span class="live"><i class="dot" id="dot"></i><span id="state">laadin…</span></span> · uuendatud <span id="upd">–</span></p>
+  <p class="sub"><span class="live"><i class="dot" id="dot"></i><span id="state">laadin…</span></span> · andmed <span id="upd">–</span> <button id="refresh" style="font:600 14px Inter,sans-serif;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--acc);color:#fff;margin-left:6px;min-height:40px;cursor:pointer">Uuenda kohe</button></p>
   <div class="bar"><i id="barfill" style="width:0"></i></div>
   <div class="barl"><span id="barl">–</span><span id="eta"></span></div>
   <div class="figs">
@@ -174,8 +174,19 @@ function draw() {
 }
 const ro = new ResizeObserver(draw); ro.observe(box);
 render();
-async function load(){try{const r=await fetch("progress.json?t="+Date.now());if(r.ok){data=await r.json();render();}}catch(e){}}
-load();setInterval(load,60000);
+// live data: branch "live" is force-pushed every minute by the training machine; the GitHub API
+// serves it uncached (60 requests/hour per viewer), the Pages copy (progress.json) is the fallback
+const LIVE = "https://api.github.com/repos/robiostrat-crypto/mcpvp/contents/progress.json?ref=live";
+async function load(manual){
+  const b = document.getElementById("refresh"); if (manual && b) { b.disabled = true; b.textContent = "Laen…"; }
+  let ok = false;
+  try { const r = await fetch(LIVE, {headers: {Accept: "application/vnd.github.raw"}, cache: "no-store"}); if (r.ok) { data = await r.json(); ok = true; } } catch (e) {}
+  if (!ok) try { const r = await fetch("progress.json?t=" + Date.now()); if (r.ok) data = await r.json(); } catch (e) {}
+  render();
+  if (b) { b.disabled = false; b.textContent = ok ? "Uuenda kohe" : "Uuenda kohe (live ei vastanud, näitan 10 min andmeid)"; }
+}
+document.getElementById("refresh").onclick = () => load(true);
+load();setInterval(load,120000);
 }
 </script>
 </body></html>
