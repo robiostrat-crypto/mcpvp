@@ -17,3 +17,5 @@ vs aggro: 8415 lööki, 201252 võitlustickki
   kriitiline löök                 66.5% löökidest
   ootab meelega (laetud+ulatus)    0.0%
   löögivalik: hoia   0.1%  2.8   1.0%  2.95   4.7%  3.1  90.0%  ainult-crit   4.3%
+kerge win 0.34 human 97 {'reaktsioon': '331 ms', 'sihtimise viga': '10.7°', 'pööramise kiirus': '220°/s', 'sihtimise värin': '2.8/s', 'kliki rütm (std)': '385 ms', 'täpsus': '38%', 'klahvivahetused': '10.8/s'}
+keskmine win 0.99 human 96 {'reaktsioon': '154 ms', 'sihtimise viga': '6.9°', 'pööramise kiirus': '309°/s', 'sihtimise värin': '2.7/s', 'kliki rütm (std)': '296 ms', 'täpsus': '67%', 'klahvivahetused': '11.1/s'}
