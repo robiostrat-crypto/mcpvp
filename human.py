@@ -25,7 +25,8 @@ EXTRA_WAIT = 4                 # 0..3 ticks
 P_EARLY = 0.05
 P_WHIFF = 0.008
 L = 8
-MIN_HOLD = 2                   # ticks a movement key stays as it is before it can change (~100 ms)
+MIN_GAP = 2                    # ticks between any two key changes (fingers are not that fast)
+MIN_HOLD = 3                   # ticks a movement key stays as it is before it can change
 
 # difficulty levels for sparring (play.py --level); "keskmine" = what the policy was trained with
 LEVELS = {
@@ -57,6 +58,7 @@ class Humanizer:
         self.last_h = None
         self.keys = np.array([[1, 1, 0, 0]] * n, np.float64)   # fwd, strafe, jump, sprint as pressed
         self.key_t = np.full((n, 4), 99)
+        self.any_t = np.full(n, 99)
 
     def _fresh(self, obs):
         """Env/bridge start an episode with all stacked frames identical."""
@@ -76,7 +78,7 @@ class Humanizer:
             self.rate[fresh] = 0; self.offset[fresh] = 0
             self.wait[fresh] = -1; self.since_click[fresh] = 99
             self.turns[:, fresh] = 0
-            self.keys[fresh] = [1, 1, 0, 0]; self.key_t[fresh] = 99
+            self.keys[fresh] = [1, 1, 0, 0]; self.key_t[fresh] = 99; self.any_t[fresh] = 99
         return self.buf[(self.ptr - self.R) % L, np.arange(self.n)]
 
     def to_raw(self, x, h):
@@ -128,8 +130,11 @@ class Humanizer:
         self.turns[self.ptr] = yaw
         out = np.zeros((n, 7), np.float64)
         # keys: a pressed/released key stays so for at least MIN_HOLD ticks (no 1-tick taps)
-        self.key_t += 1
-        change = (h[:, :4] != self.keys) & (self.key_t >= MIN_HOLD)
+        self.key_t += 1; self.any_t += 1
+        change = (h[:, :4] != self.keys) & (self.key_t >= MIN_HOLD) & (self.any_t >= MIN_GAP)[:, None]
+        # one finger at a time: only the first wanted change this tick (fwd > strafe > jump > sprint)
+        change &= np.cumsum(change, 1) == 1
+        self.any_t[change.any(1)] = 0
         self.keys = np.where(change, h[:, :4], self.keys)
         self.key_t[change] = 0
         out[:, :4] = self.keys

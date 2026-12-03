@@ -72,3 +72,10 @@ PPO uuendus oli pudelikael (~70% ajast). Ühine actor/critic keha + 2 epohhi + 1
 - Soomus on fikseeritud: täis teemant (20 armor, 8 toughness, vanilla valem); enchante, kilpi, toitu, potte, vibusid pole. Muutmiseks: `ARMOR`/`TOUGHNESS` failis `env.py`.
 - flying-squid testserver: korralikult töötab ainult `1.18.2`; teiste mängijate info saab ainult varem liitunud klient. Päris Paper-/vanilla-serveris neid piiranguid pole.
 - Vastase HP lugemine metadatast sõltub versioonist; kui serveri pluginad seda peidavad, kasutab agent `hp_known=0` režiimi.
+
+## Inimlik mudel (`model/pvp_bot_human.pt`)
+Treenitud 150M + 190M sammu (ping 30–200 ms, reaktsioon, sujuv hiir, klahvide min hoidmisaeg ja üks klahvivahetus korraga).
+* Inimlikkus **100/100** (reaktsioon ~160 ms, sihtimise viga ~7°, pööramine ~310°/s, täpsus ~65%, klahvivahetusi ~7.7/s).
+* Võit inimlike botide vastu: kerge 31%, keskmine 99%, raske 98% (raske inimlikkus 92).
+* Stiil: palju hüppeid ja crit'e (~66% löökidest), s-tap ~79% löökidest, strafe ~45% võitlusajast, w-tap harva.
+* Live progress: `docs/` (GitHub Pages), uueneb iga 10 min.

@@ -1,21 +1,11 @@
-  reaktsioon            160 ms     100/100
-  sihtimise viga          7.0°     100/100
-  pööramise kiirus      310°/s     100/100
-  sihtimise värin        2.7/s     100/100
-  kliki rütm (std)      298 ms     100/100
-  täpsus                   65%     100/100
-  klahvivahetused       11.2/s      73/100
-INIMLIKKUS: 96/100
-vs aggro: 8415 lööki, 201252 võitlustickki
-  strafe (külgsamm hoitud)        44.8% võitlusajast
-  strafe suuna vahetus           0.66 korda sekundis
-  tagasi (S) võitluses            61.5% võitlusajast
-  s-tap pärast lööki              79.0% löökidest
-  w-tap (sprint reset)             5.1% löökidest
-  sprindilöök                      6.1% löökidest
-  hüpe võitluses                  87.2% võitlusajast
-  kriitiline löök                 66.5% löökidest
-  ootab meelega (laetud+ulatus)    0.0%
-  löögivalik: hoia   0.1%  2.8   1.0%  2.95   4.7%  3.1  90.0%  ainult-crit   4.3%
-kerge win 0.34 human 97 {'reaktsioon': '331 ms', 'sihtimise viga': '10.7°', 'pööramise kiirus': '220°/s', 'sihtimise värin': '2.8/s', 'kliki rütm (std)': '385 ms', 'täpsus': '38%', 'klahvivahetused': '10.8/s'}
-keskmine win 0.99 human 96 {'reaktsioon': '154 ms', 'sihtimise viga': '6.9°', 'pööramise kiirus': '309°/s', 'sihtimise värin': '2.7/s', 'kliki rütm (std)': '296 ms', 'täpsus': '67%', 'klahvivahetused': '11.1/s'}
+  reaktsioon            152 ms     100/100
+  sihtimise viga          6.6°     100/100
+  pööramise kiirus      308°/s     100/100
+  sihtimise värin        2.8/s     100/100
+  kliki rütm (std)      307 ms     100/100
+  täpsus                   61%     100/100
+  klahvivahetused        7.7/s     100/100
+INIMLIKKUS: 100/100
+
+Raskusastmed (võit inimlike botide vastu / inimlikkus):
+  kerge 31% / 100   keskmine 99% / 100   raske 98% / 92
