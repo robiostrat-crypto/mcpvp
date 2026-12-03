@@ -37,3 +37,4 @@
 ## Logi (lisa uus rida iga kord)
 - 2026-12-03 pilv: treeningu segu parandatud, HANDOFF süsteem loodud.
 - 2026-12-03 arvuti: päris-kliendi bot, vanilla füüsika parandused (knockback, hüppe hõõrdumine), etapid 1–4.
+- 2026-12-03 pilv: pullitud arvuti muudatused, pilve treening jätkub UUE füüsikaga (+ combo vastane), algus checkpoints_h3/latest.pt.
