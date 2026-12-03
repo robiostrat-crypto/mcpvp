@@ -35,10 +35,17 @@ for name, log, _ in RUNS:
     last = upd[-1]
     running = (time.time() - os.path.getmtime(os.path.join(HERE, log))) < 120 and last["u"] < last["tot"]
     total_steps = last["steps"] / last["u"] * last["tot"]
+    eta = (total_steps - last["steps"]) * 1e6 / max(last["sps"], 1) / 60
+    m = re.match(r"train_h3_(\d{8})\.log", log)
+    if m:  # 2 h segments: end = start + 120 min
+        import calendar
+        t0 = calendar.timegm(time.strptime(time.strftime("%Y") + m.group(1), "%Y%m%d%H%M"))
+        eta = max(0.0, (t0 + 7200 - time.time()) / 60)
+        if running: total_steps = last["steps"] + eta * 60 * last["sps"] / 1e6
     out["runs"].append(dict(
         name=name, running=running, steps=last["steps"], total=round(total_steps, 1), sps=last["sps"],
-        eta_min=round((total_steps - last["steps"]) * 1e6 / max(last["sps"], 1) / 60, 1) if running else 0,
-        elo=last["elo"], ent=last["ent"],
+        eta_min=round(eta, 1) if running else 0,
+        sps_x=0, elo=last["elo"], ent=last["ent"],
         curve=[dict(s=round(offset + e["steps"], 1), w=e["mean"]) for e in evals if e["mean"] is not None],
         elo_curve=[dict(s=round(offset + x["steps"], 1), e=x["elo"]) for x in upd[::10]],
         last_eval=evals[-1]["per"] if evals else {},
@@ -51,7 +58,9 @@ xs = sorted(glob.glob(os.path.join(HERE, "train_x_*.log")))
 if xs:
     xu, _ = parse(xs[-1])
     if xu:
-        out["exploiter"] = dict(steps=xu[-1]["steps"], win=xu[-1]["win"], loss=xu[-1]["loss"])
+        out["exploiter"] = dict(steps=xu[-1]["steps"], win=xu[-1]["win"], loss=xu[-1]["loss"], sps=xu[-1]["sps"])
+        if out["runs"] and out["runs"][-1]["running"] and time.time() - os.path.getmtime(xs[-1]) < 120:
+            out["runs"][-1]["sps_x"] = xu[-1]["sps"]
 hl = os.path.join(HERE, "humanlike_final.txt")
 if os.path.exists(hl):
     out["final"] = open(hl).read()[-3000:]

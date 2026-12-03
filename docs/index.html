@@ -58,7 +58,7 @@ pre{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-r
   <div class="figs">
     <div class="fg"><b id="f-win">–</b><span>võite (praegune treening)</span></div>
     <div class="fg"><b id="f-steps">–</b><span>treeningsamme kokku</span></div>
-    <div class="fg"><b id="f-sps">–</b><span>sammu sekundis</span></div>
+    <div class="fg"><b id="f-sps">–</b><span>sammu sekundis (põhibot + exploiter)</span></div>
     <div class="fg"><b id="f-elo">–</b><span>Elo liigas</span></div>
   </div>
   <div class="fig" id="chart"><svg></svg></div>
@@ -118,11 +118,12 @@ function render() {
   $("upd").textContent = data.updated || "–";
   const frac = Math.min(cur.steps / cur.total, 1);
   $("barfill").style.width = (frac * 100).toFixed(1) + "%";
-  $("barl").textContent = `${cur.name}: ${cur.steps.toFixed(0)}M / ${cur.total.toFixed(0)}M sammu`;
+  $("barl").textContent = `${cur.name}: ${cur.steps.toFixed(0)}M / ~${cur.total.toFixed(0)}M sammu (2 h osa)`;
   $("eta").textContent = cur.running ? `jäänud ~${Math.ceil(cur.eta_min)} min` : "";
   $("f-win").textContent = pct(lastW);
   $("f-steps").textContent = total.toFixed(0) + "M";
-  $("f-sps").textContent = Math.round(cur.sps / 1000) + "k";
+  $("f-sps").textContent = cur.running ? Math.round((cur.sps + (cur.sps_x || 0)) / 1000) + "k" : "0";
+  $("f-sps").title = cur.sps_x ? `põhibot ${Math.round(cur.sps/1000)}k + exploiter ${Math.round(cur.sps_x/1000)}k` : "";
   $("f-elo").textContent = cur.elo;
   const nm = k => ({rush:"inimlik rush",strafe:"inimlik strafe",stap:"inimlik s-tap",wtap:"inimlik w-tap",crit:"inimlik crit",mix:"inimlik segu",
     Raggro:"robot-aimbot aggro",Rstrafer:"robot-aimbot strafer",Rjumper:"robot-aimbot jumper",
