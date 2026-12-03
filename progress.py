@@ -16,8 +16,12 @@ def parse(path):
                             win=float(w), loss=float(l), ent=float(ent), elo=int(elo)))
         elif "EVAL" in line:
             per = {k: float(w) for k, w, _ in re.findall(r"(\w+) ([\d.]+)/([\d.]+)", line)}
+            perl = {k: [float(w), float(l)] for k, w, l in re.findall(r"(\w+) ([\d.]+)/([\d.]+)", line)}
             mw = re.search(r"mean win ([\d.]+)", line)
-            evals.append(dict(steps=last_steps, mean=float(mw.group(1)) if mw else None, per=per))
+            evals.append(dict(steps=last_steps, mean=float(mw.group(1)) if mw else None, per=per, perl=perl))
+        elif line.startswith("  MIX "):
+            mix = dict(re.findall(r"(\S+) ([\d.]+)", line[6:]))
+            if evals: evals[-1]["mix"] = {k: float(v) for k, v in mix.items()}
     return upd, evals
 
 out = dict(updated=time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime()), runs=[])
@@ -34,7 +38,10 @@ for name, log, _ in RUNS:
         elo=last["elo"], ent=last["ent"],
         curve=[dict(s=round(offset + e["steps"], 1), w=e["mean"]) for e in evals if e["mean"] is not None],
         elo_curve=[dict(s=round(offset + x["steps"], 1), e=x["elo"]) for x in upd[::10]],
-        last_eval=evals[-1]["per"] if evals else {}))
+        last_eval=evals[-1]["per"] if evals else {},
+        opponents=evals[-1].get("perl", {}) if evals else {},
+        mix=next((e["mix"] for e in reversed(evals) if "mix" in e), {}),
+        train_win=last["win"], train_loss=last["loss"]))
     offset += last["steps"]
 hl = os.path.join(HERE, "humanlike_final.txt")
 if os.path.exists(hl):

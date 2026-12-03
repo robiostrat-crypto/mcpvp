@@ -34,7 +34,7 @@ h2{font:700 22px/1.2 "Space Grotesk",system-ui,sans-serif;margin:0 0 12px}
 svg text{font:13px Inter,sans-serif;fill:var(--mut);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
 @media(max-width:720px){.two{grid-template-columns:minmax(0,1fr)}}
-.row{display:grid;grid-template-columns:5.5em minmax(0,1fr) 3.2em;gap:10px;align-items:center;padding:5px 0;border-bottom:1px solid var(--line)}
+.row{display:grid;grid-template-columns:11em minmax(0,1fr) 3.2em;gap:10px;align-items:center;padding:5px 0;border-bottom:1px solid var(--line)}
 .row .t{height:12px;background:var(--line);border-radius:6px;overflow:hidden}
 .row .t i{display:block;height:100%;background:var(--ink)}
 .row b{text-align:right;font-variant-numeric:tabular-nums}
@@ -56,7 +56,7 @@ pre{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-r
   <div class="bar"><i id="barfill" style="width:0"></i></div>
   <div class="barl"><span id="barl">–</span><span id="eta"></span></div>
   <div class="figs">
-    <div class="fg"><b id="f-win">–</b><span>võite viimases hindamises</span></div>
+    <div class="fg"><b id="f-win">–</b><span>võite (praegune treening)</span></div>
     <div class="fg"><b id="f-steps">–</b><span>treeningsamme kokku</span></div>
     <div class="fg"><b id="f-sps">–</b><span>sammu sekundis</span></div>
     <div class="fg"><b id="f-elo">–</b><span>Elo liigas</span></div>
@@ -67,7 +67,7 @@ pre{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-r
 
 <section class="band"><div class="wrap two">
   <div>
-    <h2>Iga vastasestiili vastu</h2>
+    <h2>Vastased</h2>
     <div id="styles"></div>
     <h2 style="margin-top:28px">Lõpptulemused</h2>
     <pre id="final">Ilmuvad, kui treening on lõppenud ja parim mudel valitud.</pre>
@@ -106,9 +106,10 @@ function render() {
   if (!runs.length) return;
   const cur = runs[runs.length - 1];
   const all = runs.flatMap(r => r.curve);
-  const lastW = all.length ? all[all.length - 1].w : null;
+  const curW = cur.curve.length ? cur.curve[cur.curve.length - 1].w : null;
+  const lastW = curW != null ? curW : (cur.running ? cur.train_win : (all.length ? all[all.length - 1].w : null));
   const total = runs.reduce((a, r) => a + r.steps, 0);
-  $("head").textContent = lastW != null ? `Bot võidab ${pct(lastW)} inimlikest vastastest` : "PvP boti treening";
+  $("head").textContent = lastW == null ? "PvP boti treening" : curW != null ? `Bot võidab ${pct(lastW)} vastastest` : `Treeningus võidab ${pct(lastW)} mängudest`;
   $("dot").className = "dot " + (cur.running ? "on" : "off");
   $("state").textContent = cur.running ? `${cur.name} käib` : (data.final ? "valmis" : `${cur.name} lõppes`);
   $("upd").textContent = data.updated || "–";
@@ -120,9 +121,17 @@ function render() {
   $("f-steps").textContent = total.toFixed(0) + "M";
   $("f-sps").textContent = Math.round(cur.sps / 1000) + "k";
   $("f-elo").textContent = cur.elo;
-  const names = {rush:"rush",strafe:"strafe",stap:"s-tap",wtap:"w-tap",crit:"crit",mix:"segu"};
-  $("styles").innerHTML = Object.entries(cur.last_eval || {}).map(([k, v]) =>
-    `<div class="row"><span>${names[k] || esc(k)}</span><div class="t"><i style="width:${(v*100).toFixed(0)}%"></i></div><b>${pct(v)}</b></div>`).join("");
+  const nm = k => ({rush:"inimlik rush",strafe:"inimlik strafe",stap:"inimlik s-tap",wtap:"inimlik w-tap",crit:"inimlik crit",mix:"inimlik segu",
+    Raggro:"robot-aimbot aggro",Rstrafer:"robot-aimbot strafer",Rjumper:"robot-aimbot jumper",
+    h_rush:"inimlik rush",h_strafe:"inimlik strafe",h_stap:"inimlik s-tap",h_wtap:"inimlik w-tap",h_crit:"inimlik crit",h_mix:"inimlik segu",
+    r_aggro:"robot-aimbot aggro",r_strafer:"robot-aimbot strafer",r_jumper:"robot-aimbot jumper",pro_robot:"robotmudel (eelmine tugevaim)"})[k] || (String(k).startsWith("snap") ? "ise (" + k + ")" : k);
+  const src = [...runs].reverse().find(r => r.opponents && Object.keys(r.opponents).length) || {};
+  const opp = Object.entries(src.opponents || {});
+  $("styles").innerHTML = (opp.length ? `<p class="note">${esc(src.name)}, viimane hindamine (võit / kaotus):</p>` : `<p class="note">Esimene hindamine tuleb ~7 min pärast käivitust.</p>`) +
+    opp.map(([k, [w, l]]) => `<div class="row"><span style="font-size:14px">${esc(nm(k))}</span><div class="t" style="display:flex"><i style="width:${(w*100).toFixed(0)}%;background:var(--good)"></i><i style="width:${(l*100).toFixed(0)}%;background:var(--bad);margin-left:auto"></i></div><b>${pct(w)}</b></div>`).join("") +
+    (Object.keys(cur.mix || {}).length ? `<h3 style="margin-top:18px">Kellega praegu treenib</h3><p class="note">Osa mängudest (valitakse selle järgi, kes õpetab kõige rohkem):</p>` +
+      Object.entries(cur.mix).map(([k, v]) => `<div class="row"><span style="font-size:14px">${esc(nm(k))}</span><div class="t"><i style="width:${Math.min(100, v * 250).toFixed(0)}%"></i></div><b>${Math.round(v * 100)}%</b></div>`).join("") : "") +
+    (cur.running ? `<p class="note">Treeningmängudes praegu: võit ${pct(cur.train_win)}, kaotus ${pct(cur.train_loss)}.</p>` : "");
   if (data.final) $("final").textContent = data.final;
   draw();
 }
