@@ -62,7 +62,10 @@ pre{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-r
     <div class="fg"><b id="f-elo">–</b><span>Elo liigas</span></div>
   </div>
   <div class="fig" id="chart"><svg></svg></div>
-  <p class="note">Võidumäär inimlike skriptitud vastaste vastu (rush, strafe, s-tap, w-tap, crit, mix), kõik ping 30–200 ms. Kriipsjoon = jätkutreeningu algus. Kolmandas osas on vastased tugevamad (raske inimlik tase + robot-aimbotid ja robotmudel), seepärast võidumäär langeb.</p>
+  <p class="note">Keskmine võidumäär testvastaste vastu, ping 30–200 ms. Kriipsjoon = jätkutreeningu algus. Alates "Tugevad vastased" osast on testis ka täiusliku aimiga aimbotid, seepärast on number madalam.</p>
+  <div class="fg" style="margin-top:14px"><h3 style="margin:0 0 6px">Kuidas praegu treenib</h3>
+  <p style="margin:0">Liiga nagu AlphaStaril: ~50% mängudest <b>iseenda vanemate versioonide</b> vastu, ~12% <b>exploiteri</b> vastu (eraldi bot samade inimlike piirangutega, kes otsib põhiboti nõrkusi ja alustab iga 2 h tagant uuesti), ülejäänud inimlike botide ja ebatäpsete aimbotide (60/80%) vastu. Vastaseid valitakse selle järgi, kes õpetab kõige rohkem. Täiusliku aimiga aimbotid on ainult testis.</p>
+  <p id="xline" class="note" style="margin:8px 0 0"></p></div>
 </div></section>
 
 <section class="band"><div class="wrap two">
@@ -78,15 +81,15 @@ pre{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-r
       <div class="pro"><h3>Plussid</h3><ul>
         <li>Mängib nagu inimene: reaktsioon 150–250 ms, sujuv hiir, ping 30–200 ms, mõnikord lööb mööda.</li>
         <li>Kasutab kõiki mõõga-PvP tehnikaid: strafe, w-tap, s-tap, sprindilöök, crit, jump reset.</li>
-        <li>Kolm raskusastet (kerge, keskmine, raske), saad järk-järgult raskemaks minna.</li>
-        <li>Treener näitab pärast igat raundi sinu 3 suurimat nõrkust ja kuidas neid parandada.</li>
-        <li>Õppis self-play liigas iseenda vanemate versioonide vastu, ei mängi üht kindlat mustrit.</li>
+        <li>Raskus kohandub sinu järgi (0–100), et võidaksite umbes pooleks; number näitab ka sinu arengut.</li>
+        <li>Treener näitab pärast igat raundi sinu 3 suurimat nõrkust ja annab harjutuse, mida treenida.</li>
+        <li>Õpib liigas: iseenda vanemad versioonid + exploiter, kes otsib tema nõrkusi; ei mängi üht kindlat mustrit.</li>
         <li>Kiire treening ka ilma GPU-ta (~50 000 sammu/s); kõik varundatakse GitHubi.</li>
       </ul></div>
       <div class="con"><h3>Miinused</h3><ul>
         <li>Treenitud simulaatoris, mitte päris Minecraftis; füüsika ja ping erinevad veidi.</li>
         <li>Päris serveris pole veel testitud, ainult testserveris (flying-squid 1.18.2).</li>
-        <li>Vastased olid botid, mitte inimesed: 97% siin ei tähenda, et ta võidab sind.</li>
+        <li>Vastased on botid, mitte inimesed: kõrge võidumäär siin ei tähenda, et ta võidab sind.</li>
         <li>Ainult teemantmõõk ja -soomus: ei kasuta kilpi, vibu, pearle, potione ega ehita.</li>
         <li>Treeneri mõõdikud on hinnangulised (boti vaatest, ~1 pingi võrra vanad).</li>
         <li>Mängimiseks peab mõnes arvutis jooksma Python + Node (näiteks sinu MSI Claw).</li>
@@ -147,6 +150,8 @@ function render() {
     })() +
     (cur.running ? `<p class="note">Treeningmängudes praegu: võit ${pct(cur.train_win)}, kaotus ${pct(cur.train_loss)}.</p>` : "");
   if (data.final) $("final").textContent = data.final;
+  const x = data.exploiter;
+  $("xline").textContent = x ? `Exploiter: ${x.steps.toFixed(0)}M sammu, võidab praegu põhibotti ${pct(x.win)} mängudest${x.win >= 0.5 ? " (leidis nõrkuse, põhibot peab kohanema)" : ""}.` : "";
   draw();
 }
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}

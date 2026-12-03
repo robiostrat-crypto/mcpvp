@@ -47,6 +47,11 @@ for name, log, _ in RUNS:
         winp=next((e["winp"] for e in reversed(evals) if "winp" in e), {}),
         train_win=last["win"], train_loss=last["loss"]))
     offset += last["steps"]
+xs = sorted(glob.glob(os.path.join(HERE, "train_x_*.log")))
+if xs:
+    xu, _ = parse(xs[-1])
+    if xu:
+        out["exploiter"] = dict(steps=xu[-1]["steps"], win=xu[-1]["win"], loss=xu[-1]["loss"])
 hl = os.path.join(HERE, "humanlike_final.txt")
 if os.path.exists(hl):
     out["final"] = open(hl).read()[-3000:]
