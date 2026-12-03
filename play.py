@@ -81,8 +81,12 @@ def main():
     state_path = os.path.join(HERE, "sparring_level.json")
     adaptive = args.level == "auto"
     if adaptive:
-        try: level = float(json.load(open(state_path))["level"])
+        # "max" = the level the model was fine-tuned for; above it the policy gets weaker, not stronger
+        max_level = 1.5
+        try:
+            st = json.load(open(state_path)); level = float(st["level"]); max_level = float(st.get("max", 1.5))
         except (OSError, ValueError, KeyError): level = 0.3
+        level = min(level, max_level)
     else:
         try: level = float(args.level)
         except ValueError: level = args.level
@@ -100,7 +104,7 @@ def main():
     if args.client == "mod":  # real Minecraft client (botclient/launch.py) instead of Mineflayer
         cmd = [sys.executable, os.path.join(HERE, "bridge", "mod_link.py"), "--mod-port", str(args.mod_port)]
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)
-    logf = open(args.log, "w") if args.log else None
+    logf = open(args.log, "a") if args.log else None  # append: restarts must not wipe recorded games
 
     stack = None
     last_bad = None
@@ -112,10 +116,10 @@ def main():
                 # bot won -> easier, you won -> harder; big steps first, then fine-tune
                 rounds += 1
                 step = 0.08 if rounds <= 6 else 0.04
-                level = float(np.clip(level + (step if msg["winner"] == "op" else -step), 0, 2.0))  # >1 = above "raske"
+                level = float(np.clip(level + (step if msg["winner"] == "op" else -step), 0, max_level))  # >1 = above "raske"
                 net.level = level
                 if net._hz is not None: net._hz.set_level(level)
-                json.dump({"level": level}, open(state_path, "w"))
+                json.dump({"level": level, "max": max_level}, open(state_path, "w"))
                 print(f"[play] adaptive difficulty -> {level:.2f}", file=sys.stderr, flush=True)
             if coach:
                 r = coach.finish(msg["winner"])

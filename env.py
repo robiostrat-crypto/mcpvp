@@ -56,6 +56,7 @@ PING_MIN, PING_MAX = 30.0, 200.0      # PING_MAX also normalizes the my_ping fea
 # sampled range (env SIM_PING="lo,hi"), e.g. "0,120" for LAN/localhost sparring
 PING_LO, PING_HI = (float(x) for x in os.environ.get("SIM_PING", f"{PING_MIN},{PING_MAX}").split(","))
 INTERP_TICKS = 1.0
+JUMP_COST = float(os.environ.get("JUMP_COST", "0"))  # reward per jump of the agent (player 0)
 # Own looking/movement is client-side in Minecraft (instant on your own screen), and the client
 # judges aim on its own (lagged) view of the opponent, so latency is modelled as observation lag
 # only. Delaying own actions makes delayed-actuation aim oscillate, which real clients don't do.
@@ -188,7 +189,7 @@ class PvPEnv:
         self.aq_crit = np.zeros((HIST, n, 2), bool)
         self.aq_sprint = np.zeros((HIST, n, 2), bool)
         self.kbq_flag = np.zeros((HIST, n, 2), bool)      # pending knockback per victim
-        self.kbq = np.zeros((HIST, n, 2, 3), np.float32)  # kx, kz, vertical strength
+        self.kbq = np.zeros((HIST, n, 2, 4), np.float32)  # kx, kz, vertical strength, own-velocity factor
         self.act_delay = np.zeros(shp, np.int64)
         self.hp_known = np.ones(n, np.float32)
         self.kb_mult = np.ones(n, np.float32)
@@ -329,6 +330,7 @@ class PvPEnv:
         fwd = acts[..., 0] - 1
         strafe = acts[..., 1] - 1
         jump = acts[..., 2] == 1
+        self._jumped0 = jump[:, 0] & self.ground[:, 0]   # agent starts a jump this tick (for JUMP_COST)
         want_sprint = acts[..., 3] == 1
         attack = acts[..., 4] == 1
         self.yaw = wrap(self.yaw + np.where(np.isnan(yaw_ov), YAW_DELTAS[acts[..., 5]], yaw_ov))
@@ -412,6 +414,8 @@ class PvPEnv:
         win0 = dead[:, 1] & ~dead[:, 0]
         win1 = dead[:, 0] & ~dead[:, 1]
         rew0 = (dmg[:, 1] - dmg[:, 0]) / MAX_HP + win0.astype(np.float32) - win1
+        # real players combo a target that is always in the air; the sim's bots can't, so jumping is priced in
+        rew0 = rew0 - JUMP_COST * self._jumped0
         info = {"win0": win0, "win1": win1, "dmg": dmg, "done": done}
 
         self._record()
@@ -488,12 +492,16 @@ class PvPEnv:
         sprint_kb &= fresh
         log["sprint"] |= sprint_kb
         sa, ca = np.sin(self.yaw[:, a]), np.cos(self.yaw[:, a])
-        kx = d[:, 0] / dh * KB_BASE * k + np.where(sprint_kb, -sa * KB_SPRINT * k, 0)
-        kz = d[:, 2] / dh * KB_BASE * k + np.where(sprint_kb, -ca * KB_SPRINT * k, 0)
+        # Vanilla order: damage() applies the base knockback (v = v/2 + 0.4 dir), THEN PlayerEntity.attack calls
+        # takeKnockback(0.5) for a sprint hit, which halves the velocity again: v/4 + 0.2 dir + 0.5 facing.
+        half = np.where(sprint_kb, 0.5, 1.0)
+        kx = d[:, 0] / dh * KB_BASE * k * half + np.where(sprint_kb, -sa * KB_SPRINT * k, 0)
+        kz = d[:, 2] / dh * KB_BASE * k * half + np.where(sprint_kb, -ca * KB_SPRINT * k, 0)
+        vmul = np.where(sprint_kb, 0.25, 0.5)
         kslot = (self.tick + self.down[:, b]) % HIST
         e = self.ar[fresh]
         self.kbq_flag[kslot[fresh], e, b] = True
-        self.kbq[kslot[fresh], e, b] = np.stack([kx, kz, 0.4 * k], 1)[fresh]
+        self.kbq[kslot[fresh], e, b] = np.stack([kx, kz, np.full_like(kx, 0.4) * k, vmul], 1)[fresh]
         self.vel[:, a, 0] *= np.where(sprint_kb, 0.6, 1.0)
         self.vel[:, a, 2] *= np.where(sprint_kb, 0.6, 1.0)
         self.sprint[:, a] &= ~sprint_kb
@@ -508,7 +516,7 @@ class PvPEnv:
         kb = self.kbq[slot]
         v = self.vel
         nvy = np.where(self.ground, np.minimum(0.4, v[..., 1] / 2 + kb[..., 2]), v[..., 1])
-        self.vel[..., 0] = np.where(f, v[..., 0] / 2 + kb[..., 0], v[..., 0])
-        self.vel[..., 2] = np.where(f, v[..., 2] / 2 + kb[..., 1], v[..., 2])
+        self.vel[..., 0] = np.where(f, v[..., 0] * kb[..., 3] + kb[..., 0], v[..., 0])
+        self.vel[..., 2] = np.where(f, v[..., 2] * kb[..., 3] + kb[..., 1], v[..., 2])
         self.vel[..., 1] = np.where(f, nvy, v[..., 1])
         self.kbq_flag[slot] = False

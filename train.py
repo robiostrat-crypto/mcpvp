@@ -34,7 +34,7 @@ MODES = {"raw": (ACTION_NVEC, None), "hybrid": (hybrid.HYB_NVEC, hybrid.to_raw)}
 BOT_IDS = [f"{s}@{k}" for s in STYLES for k in (1.0, 0.4)]
 ANCHOR = "aggro@1.0"
 # human-like scripted opponents (Teacher techniques through the Humanizer), used for human policies
-HB_VARIANTS = ["rush", "strafe", "stap", "wtap", "crit", "mix"]
+HB_VARIANTS = ["rush", "strafe", "stap", "wtap", "crit", "mix", "combo"]
 HB_IDS = [f"h_{v}" for v in HB_VARIANTS]
 # stronger opponents for human policies: robotic scripted aimbots (perfect aim, instant clicks)
 # and the frozen robotic RL model; human-like bots use the "raske" (hard) humanizer
@@ -315,7 +315,7 @@ class Teacher:
       crit        - jump near the opponent, sprint off, crit-only strikes
     Base behaviour: sprint at the opponent, strike at 2.95 blocks, jump obstacles.
     """
-    FLAGS = {"strafe": 0.5, "stap": 0.5, "wtap": 0.6, "jreset": 0.4, "crit": 0.25}
+    FLAGS = {"strafe": 0.5, "stap": 0.5, "wtap": 0.6, "jreset": 0.4, "crit": 0.25, "combo": 0.0}
 
     def __init__(self, n, rng):
         self.n, self.rng = n, rng
@@ -354,6 +354,13 @@ class Teacher:
         h[jr, 0], h[jr, 2], h[jr, 3] = 2, 1, 1
         cr = f["crit"] & near
         h[cr, 2], h[cr, 3], h[cr, 4] = 1, 0, 4
+        # combo (like real players vs a jumping bot, 2026-12-03 games): stay grounded, keep walking in after
+        # every hit with a 1-tick w-tap so each hit is a sprint hit, strafe, strike at full charge.
+        # A target that jumps around gets knocked far in the air and can't answer -> long combos.
+        co = f["combo"]
+        h[co, 0], h[co, 2], h[co, 3], h[co, 4] = 2, 0, 1, 2
+        h[co & near, 1] = self.side[co & near]
+        h[co & (self.since_swing < 1), 3] = 0
         h[:, 2] |= o[:, I["terrain17"]] * 2 > 0.4
         return h
 

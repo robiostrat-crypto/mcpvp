@@ -21,10 +21,16 @@ def running(pattern):
     return out not in ("", "0")
 
 
-def archive_while(out, pattern, every=300):
+def train_alive(logf):
+    """Training writes a line every few seconds; quiet for 3 min = finished (or died)."""
+    return os.path.exists(logf) and time.time() - os.path.getmtime(logf) < 180
+
+
+def archive_while(out, logf, every=300):
     hist = os.path.join(out, "history"); os.makedirs(hist, exist_ok=True)
     last = 0
-    while running(pattern):
+    time.sleep(60)
+    while train_alive(logf):
         p = os.path.join(out, "latest.pt")
         if os.path.exists(p) and os.path.getmtime(p) != last and time.time() - last > every:
             last = os.path.getmtime(p)
@@ -34,11 +40,11 @@ def archive_while(out, pattern, every=300):
     if os.path.exists(f): shutil.copy(f, os.path.join(hist, "zz_final.pt"))
 
 
-def duel(a_path, b_path, level, games=600, seed=11):
+def duel(a_path, b_path, level, games=600, seed=11, level_b=None):
     from train import Policy
     from env import PvPEnv
     a = Policy.load(a_path); a.level = level; a._hz = None
-    b = Policy.load(b_path); b.level = level; b._hz = None
+    b = Policy.load(b_path); b.level = level_b or level; b._hz = None
     env = PvPEnv(300, seed=seed); o0, o1 = env.obs(0), env.obs(1); w = l = dn = 0
     while dn < games:
         o0, o1, _, d, info = env.step(a.env_action(o0, True), b.env_action(o1, True))
@@ -46,13 +52,14 @@ def duel(a_path, b_path, level, games=600, seed=11):
     return float(w / dn), float(l / dn)
 
 
-def pick(out, level):
+def pick(out, level, ref_level=None):
+    """ref_level: the level the current model plays at (its own best), so a new level must really be better."""
     files = sorted(glob.glob(os.path.join(out, "history", "*.pt")))
     cands = files[-6:]  # the end of the run (lowest entropy, most trained)
     best, best_s = None, 0.0
     for f in cands:
-        w, l = duel(f, MODEL, level)
-        log(f"{os.path.basename(f)} vs current model @{level}: {w:.2f}/{l:.2f}")
+        w, l = duel(f, MODEL, level, level_b=ref_level)
+        log(f"{os.path.basename(f)} @{level} vs current model @{ref_level or level}: {w:.2f}/{l:.2f}")
         if w - l > best_s: best, best_s = f, w - l
     if best is None:
         log("no checkpoint beats the current model -> keep it"); return False
@@ -72,8 +79,8 @@ def pick(out, level):
     return True
 
 
-def train(out, level, steps, ping=None):
-    env = dict(os.environ, AGENT_LEVEL=level, HB_LEVEL=level, TRAIN_ROBO="1", TORCH_THREADS="3")
+def train(out, level, steps, ping=None, **extra):
+    env = dict(os.environ, AGENT_LEVEL=level, HB_LEVEL=level, TRAIN_ROBO="1", TORCH_THREADS="3", **extra)
     if ping: env["SIM_PING"] = ping
     cmd = [sys.executable, "train.py", "--human", "--resume", MODEL, "--device", "cuda", "--steps", str(steps),
            "--lr", "1e-4", "--ent-coef", "0.003", "--ent-final", "0.002", "--bc-steps", "0",
@@ -83,23 +90,27 @@ def train(out, level, steps, ping=None):
 
 
 def restart_bot(level):
-    """Reload the sparring bot (play.py through the real client) with the new model at this level."""
-    json.dump({"level": level}, open("sparring_level.json", "w"))
-    subprocess.run(["powershell", "-NoProfile", "-Command",
-                    "Get-CimInstance Win32_Process -Filter \"name='python.exe'\" | ? { $_.CommandLine -match 'play.py|mod_link' } | "
-                    "% { Stop-Process -Id $_.ProcessId -Force }"])
-    time.sleep(2)
-    subprocess.Popen([sys.executable, "play.py", MODEL, "--client", "mod", "--coach", "--log", "games.jsonl"],
-                     stdout=open("play_out.txt", "w"), stderr=open("play_err.txt", "w"))
-    log("bot restarted at level", level)
+    """Set the sparring level for the new model. The user starts the bot (start_bot.bat) themselves:
+    never open Minecraft from here (user, 2026-12-03)."""
+    json.dump({"level": level, "max": level}, open("sparring_level.json", "w"))
+    log("sparring level set to", level, "(takes effect at the next start_bot.bat)")
 
 
 if __name__ == "__main__":
-    log("stage 1: waiting for checkpoints_tipp")
-    archive_while("checkpoints_tipp", "checkpoints_tipp")
-    if pick("checkpoints_tipp", "tipp"): restart_bot(1.5)
-    log("stage 2: level kiire, ping 0-120")
-    train("checkpoints_kiire", "kiire", 150e6, ping="0,120")
-    archive_while("checkpoints_kiire", "checkpoints_kiire")
-    if pick("checkpoints_kiire", "kiire"): restart_bot(2.0)
+    if "--stage2-only" not in sys.argv:
+        log("stage 1: waiting for checkpoints_tipp")
+        archive_while("checkpoints_tipp", "train_tipp.log")
+        if pick("checkpoints_tipp", "tipp"): restart_bot(1.5)
+        log("stage 2: level kiire, ping 0-120")
+        train("checkpoints_kiire", "kiire", 150e6, ping="0,120")
+    if "--stage3" in sys.argv:
+        # stage 3: vanilla sprint knockback fix + combo opponent + jump cost (the bot jumped ~90% of the time and
+        # got comboed in the air by the user); faster reaction and LAN ping as in stage 2
+        log("stage 3: kiire, ping 0-120, JUMP_COST 0.01, combo bots")
+        train("checkpoints_v3", "kiire", 150e6, ping="0,120", JUMP_COST="0.01")
+        archive_while("checkpoints_v3", "train_checkpoints_v3.log")
+        if pick("checkpoints_v3", "kiire", ref_level="tipp"): restart_bot(2.0)
+        log("done"); sys.exit()
+    archive_while("checkpoints_kiire", "train_checkpoints_kiire.log")
+    if pick("checkpoints_kiire", "kiire", ref_level="tipp"): restart_bot(2.0)
     log("done")
