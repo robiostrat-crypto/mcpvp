@@ -1,4 +1,4 @@
-"""Run a trained policy in a real Minecraft server through Mineflayer.
+﻿"""Run a trained policy in a real Minecraft server through Mineflayer.
 
   python play.py checkpoints/final.pt --host localhost --port 25565 --name RLBot [--target Steve]
   python play.py scripted:aggro --name Dummy       # scripted bot, for testing the bridge
@@ -7,7 +7,7 @@ The Node process (bridge/bot.js) streams the observable state every tick; this s
 turns it into the same observation the simulator produces (incl. frame stacking),
 runs the policy and sends the raw action back.
 """
-import argparse, json, os, subprocess, sys, time
+import argparse, json, math, os, subprocess, sys, time
 import numpy as np
 from env import build_frame, FRAMES, FRAME_DIM, OBS_DIM
 
@@ -23,6 +23,23 @@ def frame_from_state(st):
         a(o["pos"]), a(o["vel"]), a(o["yaw"]), a(o["hp"]), a(o["hp_known"]), a(o["cd"]),
         a(o["ground"]), a(o["sprint"]), a(o["hurt"]),
         np.asarray([st["terrain"]], np.float32), a(m.get("sat", 0.0)), a(m.get("ping", 50.0)))[0]
+
+
+REACH = 3.0          # vanilla entity interaction range (eye -> hitbox)
+HALF_W = 0.3
+
+
+def can_hit(st, act):
+    """Would this click land right now? Vanilla: crosshair ray from the eye must hit the opponent's hitbox
+    within 3 blocks. Uses the current (not reaction-delayed) state and the yaw after this tick's turn."""
+    m, o = st["my"], st["op"]
+    dx, dz = o["pos"][0] - m["pos"][0], o["pos"][2] - m["pos"][2]
+    d = math.hypot(dx, dz)
+    if d - HALF_W > REACH - 0.05: return False
+    yaw = m["yaw"] + (act[6] if len(act) > 6 else 0.0)
+    want = math.atan2(-dx, -dz)                        # Mineflayer yaw: 0 faces -Z
+    err = abs((yaw - want + math.pi) % (2 * math.pi) - math.pi)
+    return err <= math.atan2(HALF_W + 0.05, max(d, 0.5))
 
 
 def make_policy(spec, sample=False, level="keskmine"):
@@ -95,7 +112,7 @@ def main():
                 # bot won -> easier, you won -> harder; big steps first, then fine-tune
                 rounds += 1
                 step = 0.08 if rounds <= 6 else 0.04
-                level = float(np.clip(level + (step if msg["winner"] == "op" else -step), 0, 1))
+                level = float(np.clip(level + (step if msg["winner"] == "op" else -step), 0, 2.0))  # >1 = above "raske"
                 net.level = level
                 if net._hz is not None: net._hz.set_level(level)
                 json.dump({"level": level}, open(state_path, "w"))
@@ -127,8 +144,15 @@ def main():
             fr = np.nan_to_num(fr, nan=0.0, posinf=0.0, neginf=0.0)
         stack = np.tile(fr, (FRAMES, 1)) if stack is None else np.vstack([stack[1:], fr])
         obs = stack.reshape(1, OBS_DIM)
+        hz = getattr(net, "_hz", None) if net is not None else None
+        sc_before = float(hz.since_click[0]) if hz is not None and hz.since_click is not None else None
         act = policy(obs)[0]
         msg_act = [int(x) for x in act[:6]] + ([float(act[6])] if len(act) > 6 else [])
+        if msg_act[4] == 1 and not can_hit(msg, msg_act):
+            # the click would hit air (the brain decided on a ~150 ms old view and you moved): a player sees
+            # the miss coming and holds the click, so keep the charge instead of wasting the cooldown
+            msg_act[4] = 0
+            if sc_before is not None: hz.since_click[0] = sc_before + 1
         proc.stdin.write(json.dumps(msg_act) + "\n")
         proc.stdin.flush()
         if logf:
@@ -144,3 +168,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

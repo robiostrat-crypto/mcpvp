@@ -43,14 +43,22 @@ LEVELS["pro"] = dict(react=(2, 3), max_turn=22.0, aim_gain=0.6, offset_noise=0.3
 LEVELS["algaja"] = dict(react=(7, 9), max_turn=8.0, aim_gain=0.28, offset_noise=2.0, tremor=0.7,
                         extra_wait=10, p_early=0.15, p_whiff=0.06)
 # continuous difficulty 0..1 for adaptive sparring: anchors at these points, linear in between
-_ANCHORS = [(0.0, "algaja"), (0.25, "kerge"), (0.5, "keskmine"), (1.0, "raske")]
+# strongest sparring level (above 100). Tuned in the sim (wins 75% vs raske, 80% vs keskmine): a higher
+# aim gain or a faster reaction than this made the policy WEAKER (overshoot / not the delay it was trained on).
+LEVELS["tipp"] = dict(react=(2, 4), max_turn=20.0, aim_gain=0.45, offset_noise=0.25, tremor=0.2,
+                      extra_wait=1, p_early=0.03, p_whiff=0.0)
+# faster reaction (50-150 ms): only for a policy fine-tuned at this level (pipeline.py stage 2)
+LEVELS["kiire"] = dict(react=(1, 3), max_turn=22.0, aim_gain=0.45, offset_noise=0.2, tremor=0.15,
+                       extra_wait=1, p_early=0.02, p_whiff=0.0)
+_ANCHORS = [(0.0, "algaja"), (0.25, "kerge"), (0.5, "keskmine"), (1.0, "raske"), (1.5, "tipp"), (2.0, "kiire")]
+MAX_LEVEL = 2.0
 
 
 def level_params(level):
     """level: a LEVELS name or a number in [0, 1] (0 = beginner, 0.5 = trained level, 1 = hard)."""
     if isinstance(level, str):
         return LEVELS[level]
-    x = float(np.clip(level, 0, 1))
+    x = float(np.clip(level, 0, MAX_LEVEL))
     for (x0, a), (x1, b) in zip(_ANCHORS, _ANCHORS[1:]):
         if x <= x1:
             t = (x - x0) / (x1 - x0)

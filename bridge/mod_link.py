@@ -113,7 +113,7 @@ for line in rf:
         "my": {"pos": me["pos"], "vel": me["vel"], "yaw": yaw, "hp": me["hp"], "cd": me.get("cd", 1.0),
                "ground": 1 if me.get("on_ground") else 0, "sprint": 1 if me.get("sprinting") else 0,
                "hurt": my_hurt / 10, "sat": me.get("sat", 5.0),
-               "ping": msg.get("ping") or 50},
+               "ping": float(msg.get("ping", 50))},
         "op": {"pos": op["pos"], "vel": op["vel"], "yaw": mf_yaw(op["yaw"]), "pitch": op.get("pitch", 0.0),
                "name": op.get("name"), "hp": hp or 0, "hp_known": 1 if hp else 0, "cd": op.get("cd", 1.0),
                "ground": 1 if op.get("on_ground") else 0, "sprint": 1 if op.get("sprinting") else 0,

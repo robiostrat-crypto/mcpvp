@@ -14,6 +14,7 @@ Sim-to-real features:
   * terrain: random 1-2 block high obstacles, walls around the arena
   * frame stacking (last FRAMES observations) so the policy has short-term memory
 """
+import os
 import numpy as np
 
 # --- vanilla-ish constants ---
@@ -51,7 +52,9 @@ SERVER_REACH_SLACK = 1.0      # server-side reach tolerance beyond the client's 
 #  * you see the opponent (ping_me + ping_op)/2 + INTERP_TICKS late (+ small jitter)
 #  * your click reaches the server ping_me/2 later; the server then checks distance on its state
 #  * knockback reaches your client ping_me/2 after the server applied the hit
-PING_MIN, PING_MAX = 30.0, 200.0
+PING_MIN, PING_MAX = 30.0, 200.0      # PING_MAX also normalizes the my_ping feature: keep it fixed
+# sampled range (env SIM_PING="lo,hi"), e.g. "0,120" for LAN/localhost sparring
+PING_LO, PING_HI = (float(x) for x in os.environ.get("SIM_PING", f"{PING_MIN},{PING_MAX}").split(","))
 INTERP_TICKS = 1.0
 # Own looking/movement is client-side in Minecraft (instant on your own screen), and the client
 # judges aim on its own (lagged) view of the opponent, so latency is modelled as observation lag
@@ -289,7 +292,7 @@ class PvPEnv:
         self.last_dmg[idx] = 0
         self.t[idx] = 0
         if self.randomize:
-            self.ping[idx] = r.uniform(PING_MIN, PING_MAX, (k, 2))
+            self.ping[idx] = r.uniform(PING_LO, PING_HI, (k, 2))
             self.act_delay[idx] = r.integers(0, MAX_ACT_DELAY + 1, (k, 2))
             self.hp_known[idx] = r.random(k) < 0.5
             self.kb_mult[idx] = r.uniform(0.85, 1.15, k)

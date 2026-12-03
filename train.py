@@ -54,6 +54,7 @@ PRO_IDS = []
 # the imprecise aimbot rungs (60/80 %) and above all self-play
 TRAIN_ROBO = os.environ.get("TRAIN_ROBO100", "0") == "1"
 HB_LEVEL = os.environ.get("HB_LEVEL", "raske")
+AGENT_LEVEL = os.environ.get("AGENT_LEVEL", "keskmine")  # humanizer level of the agent, its snapshots and the exploiter
 
 
 class Policy(nn.Module):
@@ -107,7 +108,7 @@ class Policy(nn.Module):
         dev = self.pi.weight.device
         if self.human:
             if self._hz is None or self._hz.n != len(obs):
-                self._hz = Humanizer(len(obs), level=getattr(self, "level", "keskmine"))
+                self._hz = Humanizer(len(obs), level=getattr(self, "level", AGENT_LEVEL))
             obs = self._hz.observe(obs)
         with torch.inference_mode():
             a = self.act(torch.from_numpy(obs).to(dev), greedy)[0].cpu().numpy()
