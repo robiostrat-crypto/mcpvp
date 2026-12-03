@@ -17,7 +17,7 @@ from bots import scripted, STYLES
 import hybrid
 from human import Humanizer
 
-torch.set_num_threads(os.cpu_count())
+torch.set_num_threads(int(os.environ.get("TORCH_THREADS", os.cpu_count())))
 
 
 def pick_device(name="auto"):
@@ -149,7 +149,8 @@ class Elo:
 
 class League:
     """Holds snapshots + scripted bots, assigns opponents per arena, tracks Elo."""
-    def __init__(self, n, rng, mode, max_snaps=30, shared=True, human=False):
+    def __init__(self, n, rng, mode, max_snaps=30, shared=True, human=False, exploit_target=None,
+                 exploiter_path=None):
         self.n, self.rng, self.mode, self.max_snaps = n, rng, mode, max_snaps
         self.snaps = {}               # name -> state_dict
         self.net = Policy(mode, shared=shared, human=human)
@@ -160,6 +161,19 @@ class League:
         self.pro_h = None
         if human and PRO_IDS:
             self.pro_h = Policy.load(PRO_PATH); self.pro_h.human = True; self.pro_h.level = "pro"
+        # exploiter league (AlphaStar-style):
+        #   exploit mode: this run IS an exploiter; its only opponent is the main agent (frozen copy,
+        #   reloaded whenever the main run saves) and it learns to find and abuse its weaknesses
+        #   main mode: the exploiter's latest checkpoint is one more opponent the main agent must beat
+        self.exploit = exploit_target
+        self.files = {}                 # role -> [path, mtime, net]
+        if exploit_target:
+            self.bot_ids = ["target"]
+            self.files["target"] = [exploit_target, None, None]
+        if exploiter_path:
+            self.bot_ids = self.bot_ids + ["exploiter"]
+            self.files["exploiter"] = [exploiter_path, None, None]
+        self.refresh()
         self.elo = Elo(anchor=self.bot_ids[0])
         for b in self.bot_ids:
             self.elo.get(b)
@@ -175,6 +189,25 @@ class League:
             worst = min(list(self.snaps)[:-5], key=self.elo.get)
             del self.snaps[worst]
         self.p_bot = 0.4
+
+    def refresh(self):
+        """(Re)load the target / exploiter weights when their checkpoint file changed."""
+        for role, f in self.files.items():
+            try:
+                m = os.path.getmtime(f[0])
+            except OSError:
+                continue
+            if m == f[1]:
+                continue
+            try:
+                new = Policy.load(f[0])
+            except Exception:
+                continue  # file being written; try next update
+            if f[2] is None:
+                f[2] = new
+            else:
+                f[2].load_state_dict(new.state_dict())   # keep the humanizer state
+            f[1] = m
 
     def teach_weight(self, name):
         """How much the agent can learn from this opponent. p = agent's expected win rate (Elo).
@@ -197,6 +230,10 @@ class League:
         """Opponent distribution: bots and the current snapshot weighted by teach_weight.
         Self-play keeps at least ~30% of the games once snapshots exist."""
         w = np.array([self.teach_weight(b) for b in self.bot_ids])
+        if "exploiter" in self.files and self.files["exploiter"][2] is None:
+            w[self.bot_ids.index("exploiter")] = 0
+        elif "exploiter" in self.files:
+            w[self.bot_ids.index("exploiter")] = max(w[self.bot_ids.index("exploiter")], 0.3 * w.sum())
         w = w / w.sum()
         if self.cur_snap is None:
             return w
@@ -223,6 +260,13 @@ class League:
             a[is_snap] = self.net.env_action(obs)[is_snap]  # humanizer needs the full batch
         elif is_snap.any():
             a[is_snap, :6] = self.net.env_action(obs[is_snap])
+        if self.exploit:
+            return self.files["target"][2].env_action(obs, greedy=True)
+        if "exploiter" in self.files and self.files["exploiter"][2] is not None:
+            xa = self.files["exploiter"][2].env_action(obs, greedy=True)   # full batch (stateful)
+            m = self.opp == self.bot_ids.index("exploiter")
+            a[m] = xa[m]
+            is_snap = is_snap | m
         if self.hb is not None:
             hb = self.hb.act(obs)  # full batch (stateful)
             m = ~is_snap & (self.opp < len(HB_IDS))
@@ -446,6 +490,8 @@ def main():
     p.add_argument("--resume", default=None)
     p.add_argument("--no-randomize", action="store_true", help="disable latency/noise/physics randomization")
     p.add_argument("--no-terrain", action="store_true")
+    p.add_argument("--exploit", default=None, help="exploiter run: the main agent's checkpoint to beat")
+    p.add_argument("--opp-exploiter", default=None, help="main run: exploiter checkpoint to add as opponent")
     args = p.parse_args()
     os.makedirs(args.out, exist_ok=True)
 
@@ -462,7 +508,8 @@ def main():
         ev = evaluate(net)
         print("  EVAL after BC " + "  ".join(f"{k} {w:.2f}/{l:.2f}" for k, (w, l) in ev.items()), flush=True)
     opt = torch.optim.Adam(net.parameters(), lr=args.lr, eps=1e-5)
-    league = League(args.envs, rng, net.mode, shared=net.shared, human=net.human)
+    league = League(args.envs, rng, net.mode, shared=net.shared, human=net.human,
+                    exploit_target=args.exploit, exploiter_path=args.opp_exploiter)
     league.net.to(dev)
     league.assign(np.arange(args.envs))
     gamma, lam, clip, epochs, mb = 0.995, 0.95, 0.2, args.epochs, args.minibatch
@@ -480,6 +527,8 @@ def main():
         frac = (upd - 1) / total_updates
         ent_coef = args.ent_coef if args.ent_final is None else args.ent_coef + (args.ent_final - args.ent_coef) * frac
         league.pick_snapshot()
+        if upd % 5 == 0:
+            league.refresh()
 
         B_o = torch.zeros(T, N, OBS_DIM, device=dev); B_a = torch.zeros(T, N, A, dtype=torch.long, device=dev)
         B_lp, B_r, B_d, B_v = (torch.zeros(T, N, device=dev) for _ in range(4))
@@ -532,7 +581,8 @@ def main():
                 nn.utils.clip_grad_norm_(net.parameters(), 0.5); opt.step()
 
         if upd % args.snapshot_every == 0:
-            league.add_snapshot(f"snap{upd}", {k: v.cpu() for k, v in net.state_dict().items()})
+            if not args.exploit:
+                league.add_snapshot(f"snap{upd}", {k: v.cpu() for k, v in net.state_dict().items()})
             net.save(f"{args.out}/latest.pt")
             json.dump(league.elo.r, open(f"{args.out}/elo.json", "w"), indent=1)
         if upd % 10 == 0:

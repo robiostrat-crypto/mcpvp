@@ -124,7 +124,7 @@ function render() {
   const nm = k => ({rush:"inimlik rush",strafe:"inimlik strafe",stap:"inimlik s-tap",wtap:"inimlik w-tap",crit:"inimlik crit",mix:"inimlik segu",
     Raggro:"robot-aimbot aggro",Rstrafer:"robot-aimbot strafer",Rjumper:"robot-aimbot jumper",
     h_rush:"inimlik rush",h_strafe:"inimlik strafe",h_stap:"inimlik s-tap",h_wtap:"inimlik w-tap",h_crit:"inimlik crit",h_mix:"inimlik segu",
-    r_aggro:"aimbot aggro 100%",r_aggro60:"aimbot aggro 60%",r_aggro80:"aimbot aggro 80%",r_strafer60:"aimbot strafer 60%",r_strafer80:"aimbot strafer 80%",r_jumper60:"aimbot jumper 60%",r_jumper80:"aimbot jumper 80%",Raggro80:"aimbot aggro 80%",Raggro60:"aimbot aggro 60%",r_strafer:"aimbot strafer 100%",r_jumper:"aimbot jumper 100%",pro_robot:"robotmudel (eelmine tugevaim)"})[k] || (String(k).startsWith("snap") ? "ise (vanem versioon)" : k);
+    r_aggro:"aimbot aggro 100%",r_aggro60:"aimbot aggro 60%",r_aggro80:"aimbot aggro 80%",r_strafer60:"aimbot strafer 60%",r_strafer80:"aimbot strafer 80%",r_jumper60:"aimbot jumper 60%",r_jumper80:"aimbot jumper 80%",Raggro80:"aimbot aggro 80%",Raggro60:"aimbot aggro 60%",r_strafer:"aimbot strafer 100%",r_jumper:"aimbot jumper 100%",pro_robot:"robotmudel (eelmine tugevaim)",exploiter:"exploiter"})[k] || (String(k).startsWith("snap") ? "ise (vanem versioon)" : k);
   const src = [...runs].reverse().find(r => r.opponents && Object.keys(r.opponents).length) || {};
   const opp = Object.entries(src.opponents || {});
   $("styles").innerHTML = (opp.length ? `<p class="note">${esc(src.name)}, viimane hindamine (võit / kaotus):</p>` : `<p class="note">Esimene hindamine tuleb ~7 min pärast käivitust.</p>`) +
@@ -137,7 +137,7 @@ function render() {
         ["r_aggro60", "robot, jookseb peale, aim ±11°"], ["r_aggro80", "robot, jookseb peale, aim ±6°"], ["r_aggro", "robot, jookseb peale, täiuslik aim (enam ei treeni, ainult test)"],
         ["r_strafer60", "robot, strafe'ib, aim ±11°"], ["r_strafer80", "robot, strafe'ib, aim ±6°"], ["r_strafer", "robot, strafe'ib, täiuslik aim (enam ei treeni, ainult test)"],
         ["r_jumper60", "robot, hüppab ja crit'ib, aim ±11°"], ["r_jumper80", "robot, hüppab ja crit'ib, aim ±6°"], ["r_jumper", "robot, hüppab ja crit'ib, täiuslik aim (enam ei treeni, ainult test)"],
-        ["pro_robot", "eelmine tugevaim RL-bot ilma inimlikkuse piiranguteta (enam ei treeni, ainult test)"], ["snap", "bot ise: enda vanemad versioonid, samade inimlike piirangutega (self-play, ~50% mängudest)"]];
+        ["pro_robot", "eelmine tugevaim RL-bot ilma inimlikkuse piiranguteta (enam ei treeni, ainult test)"], ["exploiter", "exploiter: eraldi bot samade inimlike piirangutega, kes õpib ainult põhiboti nõrkusi ära kasutama"], ["snap", "bot ise: enda vanemad versioonid, samade inimlike piirangutega (self-play, ~50% mängudest)"]];
       const mix = cur.mix || {}, wp = cur.winp || {};
       const snapKey = Object.keys(mix).find(k => k.startsWith("snap"));
       const has = Object.keys(mix).length > 0;
