@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+bridge/node_modules/
+bridge/logs/
+bridge/world/
+checkpoints*/history/
+*.log

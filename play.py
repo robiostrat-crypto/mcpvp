@@ -1,0 +1,95 @@
+"""Run a trained policy in a real Minecraft server through Mineflayer.
+
+  python play.py checkpoints/final.pt --host localhost --port 25565 --name RLBot [--target Steve]
+  python play.py scripted:aggro --name Dummy       # scripted bot, for testing the bridge
+
+The Node process (bridge/bot.js) streams the observable state every tick; this script
+turns it into the same observation the simulator produces (incl. frame stacking),
+runs the policy and sends the raw action back.
+"""
+import argparse, json, os, subprocess, sys, time
+import numpy as np
+from env import build_frame, FRAMES, FRAME_DIM, OBS_DIM
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def frame_from_state(st):
+    m, o = st["my"], st["op"]
+    a = lambda v: np.asarray([v], np.float32)
+    return build_frame(
+        a(m["pos"]), a(m["vel"]), a(m["yaw"]), a(m["hp"]), a(m["cd"]), a(m["ground"]),
+        a(m["sprint"]), a(m["hurt"]),
+        a(o["pos"]), a(o["vel"]), a(o["yaw"]), a(o["hp"]), a(o["hp_known"]), a(o["cd"]),
+        a(o["ground"]), a(o["sprint"]), a(o["hurt"]),
+        np.asarray([st["terrain"]], np.float32), a(m.get("sat", 0.0)), a(m.get("ping", 50.0)))[0]
+
+
+def make_policy(spec, sample=False):
+    if spec.startswith("scripted"):
+        from bots import scripted
+        style = spec.split(":")[1] if ":" in spec else "aggro"
+        rng = np.random.default_rng()
+        return lambda obs: scripted(obs, rng, 1.0, style)
+    from train import Policy
+    net = Policy.load(spec)
+    print(f"loaded {spec} (mode {net.mode})", file=sys.stderr)
+    return lambda obs: net.env_action(obs, greedy=not sample)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("policy", help="checkpoint path or scripted:<style>")
+    ap.add_argument("--host", default="localhost")
+    ap.add_argument("--port", default="25565")
+    ap.add_argument("--name", default="RLBot")
+    ap.add_argument("--target", default=None, help="player name to fight (default: nearest)")
+    ap.add_argument("--auth", default="offline", help="offline or microsoft")
+    ap.add_argument("--version", default=None, help="force MC version (default: auto)")
+    ap.add_argument("--sample", action="store_true", help="sample actions instead of taking the most likely one")
+    ap.add_argument("--log", default=None, help="write per-tick states to this jsonl file")
+    args = ap.parse_args()
+
+    policy = make_policy(args.policy, args.sample)
+    cmd = ["node", os.path.join(HERE, "bridge", "bot.js"), "--host", args.host, "--port", args.port,
+           "--name", args.name, "--auth", args.auth]
+    if args.target: cmd += ["--target", args.target]
+    if args.version: cmd += ["--version", args.version]
+    proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)
+    logf = open(args.log, "w") if args.log else None
+
+    stack = None
+    last_bad = None
+    ticks, t0 = 0, time.time()
+    for line in proc.stdout:
+        msg = json.loads(line)
+        if msg.get("event") == "reset":
+            stack = None
+            continue
+        fr = frame_from_state(msg)
+        if not np.isfinite(fr).all():  # e.g. a field the server did not send yet
+            from env import FEATURES
+            bad = [FEATURES[i] for i in np.nonzero(~np.isfinite(fr))[0]]
+            if bad != last_bad:
+                print(f"[play] non-finite observation fields replaced with 0: {bad}", file=sys.stderr, flush=True)
+                last_bad = bad
+            fr = np.nan_to_num(fr, nan=0.0, posinf=0.0, neginf=0.0)
+        stack = np.tile(fr, (FRAMES, 1)) if stack is None else np.vstack([stack[1:], fr])
+        obs = stack.reshape(1, OBS_DIM)
+        act = policy(obs)[0]
+        msg_act = [int(x) for x in act[:6]] + ([float(act[6])] if len(act) > 6 else [])
+        proc.stdin.write(json.dumps(msg_act) + "\n")
+        proc.stdin.flush()
+        if logf:
+            logf.write(json.dumps({"state": msg, "action": msg_act}) + "\n")
+        ticks += 1
+        if ticks % 200 == 0:
+            print(f"[play] {ticks} ticks, {ticks/(time.time()-t0):.1f} ticks/s, "
+                  f"hp {msg['my']['hp']:.1f} vs {msg['op']['hp']:.1f} "
+                  f"dist {np.linalg.norm(np.subtract(msg['op']['pos'], msg['my']['pos'])):.1f}",
+                  file=sys.stderr, flush=True)
+    proc.wait()
+
+
+if __name__ == "__main__":
+    main()
