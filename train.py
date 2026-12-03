@@ -89,7 +89,7 @@ class Policy(nn.Module):
         dev = self.pi.weight.device
         if self.human:
             if self._hz is None or self._hz.n != len(obs):
-                self._hz = Humanizer(len(obs))
+                self._hz = Humanizer(len(obs), level=getattr(self, "level", "keskmine"))
             obs = self._hz.observe(obs)
         with torch.inference_mode():
             a = self.act(torch.from_numpy(obs).to(dev), greedy)[0].cpu().numpy()

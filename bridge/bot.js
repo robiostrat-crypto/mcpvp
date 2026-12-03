@@ -29,6 +29,7 @@ let target = null
 let noTargetTicks = 0
 const opp = { since: SWORD_COOLDOWN, hurt: 0, prev: null, vel: { x: 0, y: 0, z: 0 } }
 let action = null
+const ev = { op_swing: 0, op_hit_me: 0, me_hit_op: 0 }
 
 const send = obj => process.stdout.write(JSON.stringify(obj) + '\n')
 
@@ -73,11 +74,14 @@ bot.once('spawn', () => {
   if (sword) bot.equip(sword, 'hand').catch(() => {})
 })
 bot.on('respawn', () => { send({ event: 'reset' }); sinceAtk = SWORD_COOLDOWN; myHurt = 0 })
-bot.on('entitySwingArm', e => { if (target && e.id === target.id) opp.since = 0 })
+bot.on('entitySwingArm', e => { if (target && e.id === target.id) { opp.since = 0; ev.op_swing = 1 } })
 bot.on('entityHurt', e => {
-  if (e === bot.entity) myHurt = 10
-  else if (target && e.id === target.id) opp.hurt = 10
+  if (e === bot.entity) { myHurt = 10; ev.op_hit_me = 1 }
+  else if (target && e.id === target.id) { opp.hurt = 10; ev.me_hit_op = 1 }
 })
+// round ends (for the coach): who died
+bot.on('death', () => send({ event: 'round_end', winner: 'op' }))
+bot.on('entityDead', e => { if (target && e.id === target.id) send({ event: 'round_end', winner: 'me' }) })
 bot.on('kicked', r => log('kicked', JSON.stringify(r)))
 bot.on('error', e => log('error', e.message))
 bot.on('end', () => { log('disconnected'); process.exit(0) })
@@ -111,13 +115,16 @@ bot.on('physicsTick', () => {
       ping: (bot.player && Number.isFinite(bot.player.ping) && bot.player.ping > 0) ? bot.player.ping : 50,
     },
     op: {
-      pos: [p.x, p.y, p.z], vel: [opp.vel.x, opp.vel.y, opp.vel.z], yaw: t.yaw,
+      pos: [p.x, p.y, p.z], vel: [opp.vel.x, opp.vel.y, opp.vel.z], yaw: t.yaw, pitch: t.pitch,
+      name: t.username,
       hp: hp ?? 0, hp_known: hp == null ? 0 : 1,
       cd: Math.min((opp.since + 0.5) / SWORD_COOLDOWN, 1),
       ground: t.onGround ? 1 : 0, sprint: isSprinting(t) ? 1 : 0, hurt: opp.hurt / 10,
     },
     terrain,
+    ev: { ...ev },
   })
+  ev.op_swing = ev.op_hit_me = ev.me_hit_op = 0
   if (action) apply(action, t)
 })
 
@@ -149,6 +156,13 @@ function apply ([fwd, strafe, jump, sprint, attack, yawIdx, yawDelta], t) {
   }
 }
 
+// stdin: an action array per tick, or {"chat": "..."} for coach messages
 readline.createInterface({ input: process.stdin }).on('line', line => {
-  try { action = JSON.parse(line) } catch (e) { log('bad action', line) }
+  let m
+  try { m = JSON.parse(line) } catch (e) { return log('bad action', line) }
+  if (Array.isArray(m)) action = m
+  else if (m && typeof m.chat === 'string') {
+    if (m.whisper && target && target.username) bot.whisper(target.username, m.chat)
+    else bot.chat(m.chat)
+  }
 })

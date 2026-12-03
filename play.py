@@ -25,7 +25,7 @@ def frame_from_state(st):
         np.asarray([st["terrain"]], np.float32), a(m.get("sat", 0.0)), a(m.get("ping", 50.0)))[0]
 
 
-def make_policy(spec, sample=False):
+def make_policy(spec, sample=False, level="keskmine"):
     if spec.startswith("scripted"):
         from bots import scripted
         style = spec.split(":")[1] if ":" in spec else "aggro"
@@ -33,6 +33,7 @@ def make_policy(spec, sample=False):
         return lambda obs: scripted(obs, rng, 1.0, style)
     from train import Policy
     net = Policy.load(spec)
+    net.level = level
     print(f"loaded {spec} (mode {net.mode})", file=sys.stderr)
     return lambda obs: net.env_action(obs, greedy=not sample)
 
@@ -48,9 +49,18 @@ def main():
     ap.add_argument("--version", default=None, help="force MC version (default: auto)")
     ap.add_argument("--sample", action="store_true", help="sample actions instead of taking the most likely one")
     ap.add_argument("--log", default=None, help="write per-tick states to this jsonl file")
+    ap.add_argument("--level", default="keskmine", choices=["kerge", "keskmine", "raske"],
+                    help="difficulty of a human-like model (reaction, aim, click timing)")
+    ap.add_argument("--coach", action="store_true",
+                    help="analyse YOUR play each round: tips in chat + coach_report.html")
+    ap.add_argument("--coach-chat", default="whisper", choices=["whisper", "chat", "off"])
     args = ap.parse_args()
 
-    policy = make_policy(args.policy, args.sample)
+    policy = make_policy(args.policy, args.sample, args.level)
+    coach = None
+    if args.coach:
+        import coach as C
+        coach = C.Coach(args.target)
     cmd = ["node", os.path.join(HERE, "bridge", "bot.js"), "--host", args.host, "--port", args.port,
            "--name", args.name, "--auth", args.auth]
     if args.target: cmd += ["--target", args.target]
@@ -63,9 +73,22 @@ def main():
     ticks, t0 = 0, time.time()
     for line in proc.stdout:
         msg = json.loads(line)
+        if msg.get("event") == "round_end":
+            if coach:
+                r = coach.finish(msg["winner"])
+                if r:
+                    C.print_report(r)
+                    C.save_round(r)
+                    if args.coach_chat != "off":
+                        for l in C.chat_lines(r):
+                            proc.stdin.write(json.dumps({"chat": l, "whisper": args.coach_chat == "whisper"}) + "\n")
+                        proc.stdin.flush()
+            continue
         if msg.get("event") == "reset":
             stack = None
             continue
+        if coach:
+            coach.update(msg)
         fr = frame_from_state(msg)
         if not np.isfinite(fr).all():  # e.g. a field the server did not send yet
             from env import FEATURES
