@@ -56,6 +56,9 @@ def main():
     ap.add_argument("--coach", action="store_true",
                     help="analyse YOUR play each round: tips in chat + coach_report.html")
     ap.add_argument("--coach-chat", default="whisper", choices=["whisper", "chat", "off"])
+    ap.add_argument("--client", default="mineflayer", choices=["mineflayer", "mod"],
+                    help="mod = the bot plays in a real Minecraft client (start it with python botclient/launch.py)")
+    ap.add_argument("--mod-port", type=int, default=5007)
     args = ap.parse_args()
 
     state_path = os.path.join(HERE, "sparring_level.json")
@@ -77,6 +80,8 @@ def main():
            "--name", args.name, "--auth", args.auth]
     if args.target: cmd += ["--target", args.target]
     if args.version: cmd += ["--version", args.version]
+    if args.client == "mod":  # real Minecraft client (botclient/launch.py) instead of Mineflayer
+        cmd = [sys.executable, os.path.join(HERE, "bridge", "mod_link.py"), "--mod-port", str(args.mod_port)]
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)
     logf = open(args.log, "w") if args.log else None
 

@@ -68,8 +68,42 @@ function isSprinting (e) {
   return typeof flags === 'number' ? (flags & 0x08) !== 0 : false
 }
 
+// --- 1.21.6+ fixes (ported from the old bridge) ---
+// Sprint: we own the sprint key and send player_input / entity_action once per tick, only on change.
+let sprintCtl = false, srvSprint = false, lastInputKey = null
+function wrapSprint () { // setControlState exists only after the physics plugin loads
+  const origSet = bot.setControlState.bind(bot), origGet = bot.getControlState.bind(bot)
+  bot.setControlState = (control, state) => { if (control === 'sprint') { sprintCtl = !!state; return } return origSet(control, state) }
+  bot.getControlState = control => control === 'sprint' ? sprintCtl : origGet(control)
+}
+function sendInputs () {
+  const c = bot.controlState
+  try {
+    const inputs = { forward: c.forward, backward: c.back, left: c.left, right: c.right, jump: c.jump, shift: c.sneak, sprint: sprintCtl }
+    const key = JSON.stringify(inputs)
+    if (key !== lastInputKey) { bot._client.write('player_input', { inputs }); lastInputKey = key }
+    const on = sprintCtl && c.forward
+    if (on !== srvSprint) {
+      bot._client.write('entity_action', { entityId: bot.entity.id, actionId: on ? 'start_sprinting' : 'stop_sprinting', jumpBoost: 0 })
+      srvSprint = on
+    }
+  } catch (e) {}
+}
+bot.on('spawn', () => { srvSprint = false; lastInputKey = null })
+// Knockback: on 1.21.9+ entity_velocity is already blocks/tick, but mineflayer divides it by 8000.
+bot._client.on('entity_velocity', p => {
+  if (bot.entity && p.entityId === bot.entity.id && p.velocity) {
+    const v = p.velocity
+    process.nextTick(() => bot.entity.velocity.set(v.x, v.y, v.z))
+  }
+})
+
 bot.once('spawn', () => {
   log('spawned, version', bot.version)
+  wrapSprint()
+  const orig = bot.physics.simulatePlayer.bind(bot.physics)
+  bot.physics.simulatePlayer = (state, world) => { state.control = { ...state.control, sprint: sprintCtl }; return orig(state, world) }
+  bot.on('physicsTick', sendInputs)
   const sword = bot.inventory.items().find(i => i.name.endsWith('_sword'))
   if (sword) bot.equip(sword, 'hand').catch(() => {})
 })
@@ -151,8 +185,14 @@ function apply ([fwd, strafe, jump, sprint, attack, yawIdx, yawDelta], t) {
   if (attack === 1) {
     sinceAtk = 0
     const eye = me.position.offset(0, 1.62, 0)
-    if (eye.distanceTo(t.position.offset(0, 0.9, 0)) <= 3.4) bot.attack(t)
-    else bot.swingArm()
+    if (eye.distanceTo(t.position.offset(0, 0.9, 0)) <= 3.4) {
+      const sprintHit = srvSprint
+      bot.attack(t)
+      if (sprintHit) { // like the vanilla client: a sprint hit slows you and stops the sprint
+        me.velocity.x *= 0.6; me.velocity.z *= 0.6
+        bot.setControlState('sprint', false)
+      }
+    } else bot.swingArm()
   }
 }
 

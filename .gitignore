@@ -10,3 +10,12 @@ checkpoints*/elo.json
 checkpoints*/final.pt
 checkpoints*/best.pt
 /progress.json
+
+botclient/game/
+botclient/client.log
+games.jsonl
+*_out.txt
+*_err.txt
+sparring_level.json
+coach_history.json
+coach_report.html
