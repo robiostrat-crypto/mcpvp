@@ -38,6 +38,8 @@ LEVELS = {
                      extra_wait=2, p_early=0.03, p_whiff=0.0),
 }
 
+LEVELS["pro"] = dict(react=(2, 3), max_turn=22.0, aim_gain=0.6, offset_noise=0.35, tremor=0.15,
+                     extra_wait=2, p_early=0.02, p_whiff=0.0)   # top human player, still no aimbot
 LEVELS["algaja"] = dict(react=(7, 9), max_turn=8.0, aim_gain=0.28, offset_noise=2.0, tremor=0.7,
                         extra_wait=10, p_early=0.15, p_whiff=0.06)
 # continuous difficulty 0..1 for adaptive sparring: anchors at these points, linear in between

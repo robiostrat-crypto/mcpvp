@@ -44,7 +44,9 @@ ROBO_STYLES = ["aggro", "strafer", "jumper"]
 ROBO = [(s, k) for s in ROBO_STYLES for k in (0.6, 0.8, 1.0)]
 ROBO_IDS = [f"r_{s}" if k == 1.0 else f"r_{s}{int(k * 100)}" for s, k in ROBO]
 PRO_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "model", "pvp_bot.pt")
-PRO_IDS = ["pro_robot"] if os.path.exists(PRO_PATH) else []
+# fair strong opponents: the strong robotic RL tactics, but played through a human-limited
+# mouse/reaction model at top-player level ("pro": ~100-150 ms reaction, small aim error)
+PRO_IDS = ["pro_robot", "pro_human"] if os.path.exists(PRO_PATH) else []
 HB_LEVEL = os.environ.get("HB_LEVEL", "raske")
 
 
@@ -151,6 +153,9 @@ class League:
         self.human = human
         self.bot_ids = HB_IDS + ROBO_IDS + PRO_IDS if human else BOT_IDS
         self.pro = Policy.load(PRO_PATH) if human and PRO_IDS else None
+        self.pro_h = None
+        if human and PRO_IDS:
+            self.pro_h = Policy.load(PRO_PATH); self.pro_h.human = True; self.pro_h.level = "pro"
         self.elo = Elo(anchor=self.bot_ids[0])
         for b in self.bot_ids:
             self.elo.get(b)
@@ -225,6 +230,10 @@ class League:
             m = (self.opp == len(HB_IDS) + len(ROBO_IDS)) & (self.pro is not None)
             if m.any():
                 a[m, :6] = self.pro.env_action(obs[m], greedy=True); a[m, 6] = np.nan
+            if self.pro_h is not None:
+                ph = self.pro_h.env_action(obs, greedy=True)   # full batch: the humanizer is stateful
+                m = self.opp == len(HB_IDS) + len(ROBO_IDS) + 1
+                a[m] = ph[m]
             return a
         for code in np.unique(self.opp[~is_snap]):
             m = self.opp == code
@@ -390,6 +399,15 @@ def evaluate(policy, episodes=300, seed=123, greedy=True):
                 o0, o1, _, d, info = env.step(policy.env_action(o0, greedy), scripted(o1, rng, sk, style))
                 w += info["win0"].sum(); l += info["win1"].sum(); dn += d.sum()
             out["R" + style + ("" if sk == 1.0 else str(int(sk * 100)))] = (w / dn, l / dn)
+        if os.path.exists(PRO_PATH):
+            pro = Policy.load(PRO_PATH); pro.human = True; pro.level = "pro"
+            env = PvPEnv(300, seed=seed); policy._hz = None
+            o0, o1 = env.obs(0), env.obs(1)
+            w = l = dn = 0
+            while dn < episodes:
+                o0, o1, _, d, info = env.step(policy.env_action(o0, greedy), pro.env_action(o1, True))
+                w += info["win0"].sum(); l += info["win1"].sum(); dn += d.sum()
+            out["PROhuman"] = (w / dn, l / dn)
         return out
     for style in STYLES:
         rng = np.random.default_rng(seed)
