@@ -1,0 +1,159 @@
+<title>PvP boti treening</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work
+   IDEA a training log board: the run as one climbing win-rate line
+   PICTURE win rate over all training steps, run boundary marked, live progress bar above
+   COLOUR ice ground, deep ink, hot pink for the live/lead series
+   TYPE Space Grotesk 700 + Inter
+   LAYOUT laptop: title+figures row, chart full width, styles + pros/cons in two columns; phone: stacked */
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#e3f3f8);--mut:light-dark(#3d5e6b,#93b6c2);--card:light-dark(#f4fbfd,#0b2f3d);--line:light-dark(#b6d6e1,#1b4757);--acc:#ff2e7e;--good:light-dark(#0b7a4b,#4fd69a);--bad:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;margin:0;overflow-x:clip}
+.band{padding-block:clamp(22px,3.5vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font:700 clamp(32px,5vw,48px)/1.05 "Space Grotesk",system-ui,sans-serif;letter-spacing:-.02em;margin:0 0 6px}
+h2{font:700 22px/1.2 "Space Grotesk",system-ui,sans-serif;margin:0 0 12px}
+.sub{color:var(--mut);margin:0}
+.live{display:inline-flex;align-items:center;gap:6px;font-weight:600}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--acc)}
+.dot.off{background:var(--mut)}
+@media (prefers-reduced-motion:no-preference){.dot.on{animation:p 1.6s infinite}}
+@keyframes p{50%{opacity:.3}}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:10px;margin-top:20px}
+.fg{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+.fg b{display:block;font:700 clamp(24px,3vw,32px)/1.1 "Space Grotesk",sans-serif;white-space:nowrap}
+.fg span{color:var(--mut);font-size:14px}
+.bar{height:14px;background:var(--card);border:1px solid var(--line);border-radius:7px;overflow:hidden;margin-top:18px}
+.bar i{display:block;height:100%;background:var(--acc)}
+.barl{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:14px;color:var(--mut);margin-top:6px}
+.fig{position:relative;min-height:340px;margin-top:14px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:13px Inter,sans-serif;fill:var(--mut);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+@media(max-width:720px){.two{grid-template-columns:minmax(0,1fr)}}
+.row{display:grid;grid-template-columns:5.5em minmax(0,1fr) 3.2em;gap:10px;align-items:center;padding:5px 0;border-bottom:1px solid var(--line)}
+.row .t{height:12px;background:var(--line);border-radius:6px;overflow:hidden}
+.row .t i{display:block;height:100%;background:var(--ink)}
+.row b{text-align:right;font-variant-numeric:tabular-nums}
+ul{margin:0;padding-left:20px}li{margin:6px 0}
+.pro li::marker{color:var(--good)}.con li::marker{color:var(--bad)}
+.pc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}
+@media(max-width:600px){.pc{grid-template-columns:minmax(0,1fr)}}
+h3{font:700 17px "Space Grotesk",sans-serif;margin:0 0 6px}
+.pro h3{color:var(--good)}.con h3{color:var(--bad)}
+pre{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;font-size:13px}
+.note{color:var(--mut);font-size:14px}
+</style>
+
+<section class="band"><div class="wrap">
+  <h1 id="head">Bot võidab inimlike vastaste vastu</h1>
+  <p class="sub"><span class="live"><i class="dot" id="dot"></i><span id="state">laadin…</span></span> · uuendatud <span id="upd">–</span></p>
+  <div class="bar"><i id="barfill" style="width:0"></i></div>
+  <div class="barl"><span id="barl">–</span><span id="eta"></span></div>
+  <div class="figs">
+    <div class="fg"><b id="f-win">–</b><span>võite viimases hindamises</span></div>
+    <div class="fg"><b id="f-steps">–</b><span>treeningsamme kokku</span></div>
+    <div class="fg"><b id="f-sps">–</b><span>sammu sekundis</span></div>
+    <div class="fg"><b id="f-elo">–</b><span>Elo liigas</span></div>
+  </div>
+  <div class="fig" id="chart"><svg></svg></div>
+  <p class="note">Võidumäär inimlike skriptitud vastaste vastu (rush, strafe, s-tap, w-tap, crit, mix), kõik ping 30–200 ms. Kriipsjoon = jätkutreeningu algus.</p>
+</div></section>
+
+<section class="band"><div class="wrap two">
+  <div>
+    <h2>Iga vastasestiili vastu</h2>
+    <div id="styles"></div>
+    <h2 style="margin-top:28px">Lõpptulemused</h2>
+    <pre id="final">Ilmuvad, kui treening on lõppenud ja parim mudel valitud.</pre>
+  </div>
+  <div>
+    <h2>Plussid ja miinused</h2>
+    <div class="pc">
+      <div class="pro"><h3>Plussid</h3><ul>
+        <li>Mängib nagu inimene: reaktsioon 150–250 ms, sujuv hiir, ping 30–200 ms, mõnikord lööb mööda.</li>
+        <li>Kasutab kõiki mõõga-PvP tehnikaid: strafe, w-tap, s-tap, sprindilöök, crit, jump reset.</li>
+        <li>Kolm raskusastet (kerge, keskmine, raske), saad järk-järgult raskemaks minna.</li>
+        <li>Treener näitab pärast igat raundi sinu 3 suurimat nõrkust ja kuidas neid parandada.</li>
+        <li>Õppis self-play liigas iseenda vanemate versioonide vastu, ei mängi üht kindlat mustrit.</li>
+        <li>Kiire treening ka ilma GPU-ta (~50 000 sammu/s); kõik varundatakse GitHubi.</li>
+      </ul></div>
+      <div class="con"><h3>Miinused</h3><ul>
+        <li>Treenitud simulaatoris, mitte päris Minecraftis; füüsika ja ping erinevad veidi.</li>
+        <li>Päris serveris pole veel testitud, ainult testserveris (flying-squid 1.18.2).</li>
+        <li>Vastased olid botid, mitte inimesed: 97% siin ei tähenda, et ta võidab sind.</li>
+        <li>Ainult teemantmõõk ja -soomus: ei kasuta kilpi, vibu, pearle, potione ega ehita.</li>
+        <li>Treeneri mõõdikud on hinnangulised (boti vaatest, ~1 pingi võrra vanad).</li>
+        <li>Mängimiseks peab mõnes arvutis jooksma Python + Node (näiteks sinu MSI Claw).</li>
+      </ul></div>
+    </div>
+  </div>
+</div></section>
+
+<script>
+{
+const SEED = {"updated": "2026-12-03 10:04 UTC", "runs": [{"name": "P\u00f5hitreening", "running": false, "steps": 149.4, "total": 149.9, "sps": 43905, "eta_min": 0, "elo": 1472, "ent": 3.58, "curve": [{"s": 19.7, "w": 0.89}, {"s": 39.3, "w": 0.87}, {"s": 59.0, "w": 0.92}, {"s": 78.6, "w": 0.95}, {"s": 98.3, "w": 0.96}, {"s": 118.0, "w": 0.96}, {"s": 137.6, "w": 0.92}, {"s": 149.4, "w": 0.97}], "elo_curve": [{"s": 0.7, "e": 1002}, {"s": 7.2, "e": 924}, {"s": 13.8, "e": 1098}, {"s": 20.3, "e": 1253}, {"s": 26.9, "e": 1302}, {"s": 33.4, "e": 1298}, {"s": 40.0, "e": 1288}, {"s": 46.5, "e": 1214}, {"s": 53.1, "e": 1223}, {"s": 59.6, "e": 1256}, {"s": 66.2, "e": 1257}, {"s": 72.7, "e": 1305}, {"s": 79.3, "e": 1334}, {"s": 85.9, "e": 1303}, {"s": 92.4, "e": 1358}, {"s": 99.0, "e": 1365}, {"s": 105.5, "e": 1374}, {"s": 112.1, "e": 1408}, {"s": 118.6, "e": 1364}, {"s": 125.2, "e": 1433}, {"s": 131.7, "e": 1419}, {"s": 138.3, "e": 1483}, {"s": 144.8, "e": 1474}], "last_eval": {"rush": 0.96, "strafe": 0.96, "stap": 0.98, "wtap": 0.97, "crit": 0.99, "mix": 0.97}}, {"name": "J\u00e4tkutreening", "running": true, "steps": 185.5, "total": 190.0, "sps": 51164, "eta_min": 1.5, "elo": 1482, "ent": 2.98, "curve": [{"s": 169.1, "w": 0.97}, {"s": 188.7, "w": 0.95}, {"s": 208.4, "w": 0.97}, {"s": 228.0, "w": 0.96}, {"s": 247.7, "w": 0.96}, {"s": 267.4, "w": 0.98}, {"s": 287.0, "w": 0.97}, {"s": 306.7, "w": 0.97}, {"s": 326.3, "w": 0.97}], "elo_curve": [{"s": 150.1, "e": 1368}, {"s": 156.6, "e": 1376}, {"s": 163.2, "e": 1305}, {"s": 169.7, "e": 1408}, {"s": 176.3, "e": 1371}, {"s": 182.8, "e": 1450}, {"s": 189.4, "e": 1463}, {"s": 195.9, "e": 1458}, {"s": 202.5, "e": 1476}, {"s": 209.0, "e": 1498}, {"s": 215.6, "e": 1443}, {"s": 222.1, "e": 1393}, {"s": 228.7, "e": 1491}, {"s": 235.3, "e": 1433}, {"s": 241.8, "e": 1503}, {"s": 248.4, "e": 1448}, {"s": 254.9, "e": 1439}, {"s": 261.5, "e": 1509}, {"s": 268.0, "e": 1460}, {"s": 274.6, "e": 1478}, {"s": 281.1, "e": 1416}, {"s": 287.7, "e": 1409}, {"s": 294.2, "e": 1454}, {"s": 300.8, "e": 1406}, {"s": 307.3, "e": 1462}, {"s": 313.9, "e": 1491}, {"s": 320.4, "e": 1470}, {"s": 327.0, "e": 1462}, {"s": 333.6, "e": 1532}], "last_eval": {"rush": 0.97, "strafe": 0.95, "stap": 0.98, "wtap": 0.97, "crit": 0.98, "mix": 0.98}}]};
+const $ = id => document.getElementById(id);
+let data = SEED;
+const pct = v => v == null ? "–" : Math.round(v * 100) + "%";
+function render() {
+  const runs = data.runs || [];
+  if (!runs.length) return;
+  const cur = runs[runs.length - 1];
+  const all = runs.flatMap(r => r.curve);
+  const lastW = all.length ? all[all.length - 1].w : null;
+  const total = runs.reduce((a, r) => a + r.steps, 0);
+  $("head").textContent = lastW != null ? `Bot võidab ${pct(lastW)} inimlikest vastastest` : "PvP boti treening";
+  $("dot").className = "dot " + (cur.running ? "on" : "off");
+  $("state").textContent = cur.running ? `${cur.name} käib` : (data.final ? "valmis" : `${cur.name} lõppes`);
+  $("upd").textContent = data.updated || "–";
+  const frac = Math.min(cur.steps / cur.total, 1);
+  $("barfill").style.width = (frac * 100).toFixed(1) + "%";
+  $("barl").textContent = `${cur.name}: ${cur.steps.toFixed(0)}M / ${cur.total.toFixed(0)}M sammu`;
+  $("eta").textContent = cur.running ? `jäänud ~${Math.ceil(cur.eta_min)} min` : "";
+  $("f-win").textContent = pct(lastW);
+  $("f-steps").textContent = total.toFixed(0) + "M";
+  $("f-sps").textContent = Math.round(cur.sps / 1000) + "k";
+  $("f-elo").textContent = cur.elo;
+  const names = {rush:"rush",strafe:"strafe",stap:"s-tap",wtap:"w-tap",crit:"crit",mix:"segu"};
+  $("styles").innerHTML = Object.entries(cur.last_eval || {}).map(([k, v]) =>
+    `<div class="row"><span>${names[k] || esc(k)}</span><div class="t"><i style="width:${(v*100).toFixed(0)}%"></i></div><b>${pct(v)}</b></div>`).join("");
+  if (data.final) $("final").textContent = data.final;
+  draw();
+}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+const box = $("chart"), svg = box.querySelector("svg");
+function draw() {
+  const runs = data.runs || []; const pts = runs.flatMap(r => r.curve);
+  const W = box.clientWidth, H = box.clientHeight;
+  if (!pts.length || !W) return;
+  const m = {l: 44, r: 56, t: 16, b: 30};
+  const xmax = Math.max(...pts.map(p => p.s), 1);
+  const ymin = Math.min(0.5, Math.floor(Math.min(...pts.map(p => p.w)) * 10) / 10);
+  const x = s => m.l + s / xmax * (W - m.l - m.r), y = w => m.t + (1 - (w - ymin) / (1 - ymin)) * (H - m.t - m.b);
+  let g = "";
+  for (let v = ymin; v <= 1.0001; v += 0.1) g += `<line x1="${m.l}" x2="${W-m.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${m.l-8}" y="${y(v)+4}" text-anchor="end">${Math.round(v*100)}%</text>`;
+  const step = xmax > 250 ? 100 : 50, every = W < 520 ? 2 : 1;
+  for (let s = 0, i = 0; s <= xmax; s += step, i++) if (i % every === 0) g += `<text x="${x(s)}" y="${H-8}" text-anchor="middle">${s}M</text>`;
+  if (runs.length > 1) { const bx = x(runs[0].steps); g += `<line x1="${bx}" x2="${bx}" y1="${m.t}" y2="${H-m.b}" stroke="var(--mut)" stroke-dasharray="4 4"/>`; }
+  const path = pts.map((p, i) => `${i ? "L" : "M"}${x(p.s).toFixed(1)},${y(p.w).toFixed(1)}`).join("");
+  const area = path + `L${x(pts[pts.length-1].s)},${H-m.b}L${x(pts[0].s)},${H-m.b}Z`;
+  const L = pts[pts.length - 1];
+  g += `<path d="${area}" fill="var(--acc)" opacity=".12"/><path d="${path}" fill="none" stroke="var(--acc)" stroke-width="3"/>`;
+  g += pts.map(p => `<circle cx="${x(p.s)}" cy="${y(p.w)}" r="3" fill="var(--acc)"/>`).join("");
+  g += `<text x="${x(L.s)+8}" y="${y(L.w)+5}" style="fill:var(--ink);font-weight:600">${pct(L.w)}</text>`;
+  svg.innerHTML = g;
+}
+const ro = new ResizeObserver(draw); ro.observe(box);
+render();
+(async () => {
+  const db = await window.claude?.use?.("db");
+  if (!db) return;
+  db.doc("progress/current").onSnapshot(s => { if (s.exists) { data = s.data(); render(); } }, () => {});
+})();
+}
+</script>

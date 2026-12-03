@@ -1,0 +1,43 @@
+"""Collect training progress from the logs into progress.json (for the live web page)."""
+import json, re, os, time, glob
+HERE = os.path.dirname(os.path.abspath(__file__))
+RUNS = [("Põhitreening", "train_human.log", 0.0), ("Jätkutreening", "train_h2.log", None)]
+
+def parse(path):
+    upd, evals = [], []
+    if not os.path.exists(path): return upd, evals
+    last_steps = 0
+    for line in open(path):
+        m = re.match(r"upd (\d+)/(\d+) ([\d.]+)M sps ([\d,]+) ret (\S+) win (\S+) loss (\S+) ent (\S+) ELO agent (\d+)", line)
+        if m:
+            u, tot, st, sps, ret, w, l, ent, elo = m.groups()
+            last_steps = float(st)
+            upd.append(dict(u=int(u), tot=int(tot), steps=float(st), sps=int(sps.replace(",", "")),
+                            win=float(w), loss=float(l), ent=float(ent), elo=int(elo)))
+        elif "EVAL" in line:
+            per = {k: float(w) for k, w, _ in re.findall(r"(\w+) ([\d.]+)/([\d.]+)", line)}
+            mw = re.search(r"mean win ([\d.]+)", line)
+            evals.append(dict(steps=last_steps, mean=float(mw.group(1)) if mw else None, per=per))
+    return upd, evals
+
+out = dict(updated=time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime()), runs=[])
+offset = 0.0
+for name, log, _ in RUNS:
+    upd, evals = parse(os.path.join(HERE, log))
+    if not upd: continue
+    last = upd[-1]
+    running = (time.time() - os.path.getmtime(os.path.join(HERE, log))) < 120 and last["u"] < last["tot"]
+    total_steps = last["steps"] / last["u"] * last["tot"]
+    out["runs"].append(dict(
+        name=name, running=running, steps=last["steps"], total=round(total_steps, 1), sps=last["sps"],
+        eta_min=round((total_steps - last["steps"]) * 1e6 / max(last["sps"], 1) / 60, 1) if running else 0,
+        elo=last["elo"], ent=last["ent"],
+        curve=[dict(s=round(offset + e["steps"], 1), w=e["mean"]) for e in evals if e["mean"] is not None],
+        elo_curve=[dict(s=round(offset + x["steps"], 1), e=x["elo"]) for x in upd[::10]],
+        last_eval=evals[-1]["per"] if evals else {}))
+    offset += last["steps"]
+hl = os.path.join(HERE, "humanlike_final.txt")
+if os.path.exists(hl):
+    out["final"] = open(hl).read()[-3000:]
+json.dump(out, open(os.path.join(HERE, "progress.json"), "w"))
+print(json.dumps({k: v for k, v in out.items() if k != "runs"})[:200], [(r["name"], r["steps"], r["running"], r["eta_min"]) for r in out["runs"]])
