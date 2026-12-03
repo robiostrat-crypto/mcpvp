@@ -41,7 +41,9 @@ HB_IDS = [f"h_{v}" for v in HB_VARIANTS]
 ROBO_STYLES = ["aggro", "strafer", "jumper"]
 # a ladder of aim skill (0.6 / 0.8 = aim noise ~11 / ~6 deg, 1.0 = perfect) so there is always
 # an opponent the agent can just about beat
-ROBO = [(s, k) for s in ROBO_STYLES for k in (0.6, 0.8) + ((1.0,) if os.environ.get("TRAIN_ROBO100", "0") == "1" else ())]
+# robotic opponents are not human-like (instant reactions), so by default they are only used in
+# evaluation as a yardstick; TRAIN_ROBO=1 adds the 60/80 % rungs to training again
+ROBO = [(s, k) for s in ROBO_STYLES for k in (0.6, 0.8)] if os.environ.get("TRAIN_ROBO", "0") == "1" else []
 ROBO_IDS = [f"r_{s}" if k == 1.0 else f"r_{s}{int(k * 100)}" for s, k in ROBO]
 PRO_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "model", "pvp_bot.pt")
 # fair strong opponents: the strong robotic RL tactics, but played through a human-limited
