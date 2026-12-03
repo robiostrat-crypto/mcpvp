@@ -41,12 +41,16 @@ HB_IDS = [f"h_{v}" for v in HB_VARIANTS]
 ROBO_STYLES = ["aggro", "strafer", "jumper"]
 # a ladder of aim skill (0.6 / 0.8 = aim noise ~11 / ~6 deg, 1.0 = perfect) so there is always
 # an opponent the agent can just about beat
-ROBO = [(s, k) for s in ROBO_STYLES for k in (0.6, 0.8, 1.0)]
+ROBO = [(s, k) for s in ROBO_STYLES for k in (0.6, 0.8) + ((1.0,) if os.environ.get("TRAIN_ROBO100", "0") == "1" else ())]
 ROBO_IDS = [f"r_{s}" if k == 1.0 else f"r_{s}{int(k * 100)}" for s, k in ROBO]
 PRO_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "model", "pvp_bot.pt")
 # fair strong opponents: the strong robotic RL tactics, but played through a human-limited
 # mouse/reaction model at top-player level ("pro": ~100-150 ms reaction, small aim error)
-PRO_IDS = ["pro_robot", "pro_human"] if os.path.exists(PRO_PATH) else []
+# (tested: through the humanizer this model only wins ~5% vs the agent, so it is not used as an opponent)
+PRO_IDS = []
+# perfect-aim opponents are kept for evaluation only; training uses human-limited opponents,
+# the imprecise aimbot rungs (60/80 %) and above all self-play
+TRAIN_ROBO = os.environ.get("TRAIN_ROBO100", "0") == "1"
 HB_LEVEL = os.environ.get("HB_LEVEL", "raske")
 
 
@@ -196,7 +200,7 @@ class League:
         w = w / w.sum()
         if self.cur_snap is None:
             return w
-        ws = 0.3
+        ws = 0.5   # self-play: the strongest fair (human-limited) opponent there is
         return np.append(w * (1 - ws), ws)
 
     def assign(self, idx):
@@ -399,7 +403,7 @@ def evaluate(policy, episodes=300, seed=123, greedy=True):
                 o0, o1, _, d, info = env.step(policy.env_action(o0, greedy), scripted(o1, rng, sk, style))
                 w += info["win0"].sum(); l += info["win1"].sum(); dn += d.sum()
             out["R" + style + ("" if sk == 1.0 else str(int(sk * 100)))] = (w / dn, l / dn)
-        if os.path.exists(PRO_PATH):
+        if False:
             pro = Policy.load(PRO_PATH); pro.human = True; pro.level = "pro"
             env = PvPEnv(300, seed=seed); policy._hz = None
             o0, o1 = env.obs(0), env.obs(1)
