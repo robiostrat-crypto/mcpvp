@@ -35,7 +35,9 @@ def make_policy(spec, sample=False, level="keskmine"):
     net = Policy.load(spec)
     net.level = level
     print(f"loaded {spec} (mode {net.mode})", file=sys.stderr)
-    return lambda obs: net.env_action(obs, greedy=not sample)
+    f = lambda obs: net.env_action(obs, greedy=not sample)
+    f.net = net
+    return f
 
 
 def main():
@@ -49,14 +51,24 @@ def main():
     ap.add_argument("--version", default=None, help="force MC version (default: auto)")
     ap.add_argument("--sample", action="store_true", help="sample actions instead of taking the most likely one")
     ap.add_argument("--log", default=None, help="write per-tick states to this jsonl file")
-    ap.add_argument("--level", default="keskmine", choices=["kerge", "keskmine", "raske"],
-                    help="difficulty of a human-like model (reaction, aim, click timing)")
+    ap.add_argument("--level", default="auto",
+                    help="auto (adapts so you win ~50%%), algaja/kerge/keskmine/raske, or a number 0..1")
     ap.add_argument("--coach", action="store_true",
                     help="analyse YOUR play each round: tips in chat + coach_report.html")
     ap.add_argument("--coach-chat", default="whisper", choices=["whisper", "chat", "off"])
     args = ap.parse_args()
 
-    policy = make_policy(args.policy, args.sample, args.level)
+    state_path = os.path.join(HERE, "sparring_level.json")
+    adaptive = args.level == "auto"
+    if adaptive:
+        try: level = float(json.load(open(state_path))["level"])
+        except (OSError, ValueError, KeyError): level = 0.3
+    else:
+        try: level = float(args.level)
+        except ValueError: level = args.level
+    policy = make_policy(args.policy, args.sample, level)
+    net = getattr(policy, "net", None)
+    rounds = 0
     coach = None
     if args.coach:
         import coach as C
@@ -74,9 +86,20 @@ def main():
     for line in proc.stdout:
         msg = json.loads(line)
         if msg.get("event") == "round_end":
+            if adaptive and net is not None:
+                # bot won -> easier, you won -> harder; big steps first, then fine-tune
+                rounds += 1
+                step = 0.08 if rounds <= 6 else 0.04
+                level = float(np.clip(level + (step if msg["winner"] == "op" else -step), 0, 1))
+                net.level = level
+                if net._hz is not None: net._hz.set_level(level)
+                json.dump({"level": level}, open(state_path, "w"))
+                print(f"[play] adaptive difficulty -> {level:.2f}", file=sys.stderr, flush=True)
             if coach:
                 r = coach.finish(msg["winner"])
                 if r:
+                    r["level"] = level if isinstance(level, float) else None
+                    r["level100"] = round(level * 100) if isinstance(level, float) else None
                     C.print_report(r)
                     C.save_round(r)
                     if args.coach_chat != "off":

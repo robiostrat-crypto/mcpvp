@@ -38,10 +38,39 @@ LEVELS = {
                      extra_wait=2, p_early=0.03, p_whiff=0.0),
 }
 
+LEVELS["algaja"] = dict(react=(7, 9), max_turn=8.0, aim_gain=0.28, offset_noise=2.0, tremor=0.7,
+                        extra_wait=10, p_early=0.15, p_whiff=0.06)
+# continuous difficulty 0..1 for adaptive sparring: anchors at these points, linear in between
+_ANCHORS = [(0.0, "algaja"), (0.25, "kerge"), (0.5, "keskmine"), (1.0, "raske")]
+
+
+def level_params(level):
+    """level: a LEVELS name or a number in [0, 1] (0 = beginner, 0.5 = trained level, 1 = hard)."""
+    if isinstance(level, str):
+        return LEVELS[level]
+    x = float(np.clip(level, 0, 1))
+    for (x0, a), (x1, b) in zip(_ANCHORS, _ANCHORS[1:]):
+        if x <= x1:
+            t = (x - x0) / (x1 - x0)
+            pa, pb = LEVELS[a], LEVELS[b]
+            mix = lambda u, v: u + (v - u) * t
+            out = {k: mix(pa[k], pb[k]) for k in pa if k != "react"}
+            out["react"] = (int(round(mix(pa["react"][0], pb["react"][0]))), int(round(mix(pa["react"][1], pb["react"][1]))))
+            out["extra_wait"] = max(1, int(round(out["extra_wait"])))
+            return out
+    return LEVELS["raske"]
+
 
 class Humanizer:
+    def set_level(self, level):
+        """Change difficulty on the fly (adaptive sparring); keeps the mouse/click state."""
+        p = level_params(level)
+        self.react = p["react"]; self.max_turn = np.deg2rad(p["max_turn"]); self.aim_gain = p["aim_gain"]
+        self.offset_noise = np.deg2rad(p["offset_noise"]); self.tremor = np.deg2rad(p["tremor"])
+        self.extra_wait = p["extra_wait"]; self.p_early = p["p_early"]; self.p_whiff = p["p_whiff"]
+
     def __init__(self, n, seed=None, level="keskmine"):
-        p = LEVELS[level]
+        p = level_params(level)
         self.react = p["react"]; self.max_turn = np.deg2rad(p["max_turn"]); self.aim_gain = p["aim_gain"]
         self.offset_noise = np.deg2rad(p["offset_noise"]); self.tremor = np.deg2rad(p["tremor"])
         self.extra_wait = p["extra_wait"]; self.p_early = p["p_early"]; self.p_whiff = p["p_whiff"]

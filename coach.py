@@ -192,6 +192,23 @@ RULES = [
 ]
 
 
+# concrete practice drill per weakness ("what to train")
+DRILLS = {
+    "accuracy": "Harjutus: 5 raundi järjest löö ainult siis, kui rist on boti keha peal. Eesmärk: täpsus üle 65%.",
+    "spam": "Harjutus: loe peas \"üks-kaks\" iga löögi vahel (~0,6 s). Eesmärk: spämm alla 15%.",
+    "wtap": "Harjutus: kerge tasemel lase pärast IGAT lööki W korraks lahti. Eesmärk: w-tap üle 50%.",
+    "sprint_hits": "Harjutus: alusta iga vahetust sprindiga (Ctrl+W) ja löö kohe, kui jõuad ulatusse.",
+    "strafe": "Harjutus: hoia võitluses alati A või D all ja vaheta suunda iga löögi järel. Eesmärk: strafe üle 45%.",
+    "still": "Harjutus: ära lase võitluses kunagi kõiki liikumisklahve lahti.",
+    "aim_err": "Harjutus: 2 minutit lihtsalt jälgi strafe'ivat botti ristiga, löömata. Langeta tundlikkust.",
+    "first_hit": "Harjutus: tule sisse diagonaalis (W+A/W+D) sprindiga ja löö esimesena ~3 ploki pealt.",
+    "reach_gap": "Harjutus: pärast igat lööki vajuta korraks S (s-tap), et hoida ~3 plokki vahet.",
+    "combos_taken": "Harjutus: kui saad löögi, liigu kohe külje peale ja hüppa löögi hetkel.",
+    "jump_reset": "Harjutus: kerge tasemel hüppa iga kord täpselt siis, kui bot sind lööb.",
+    "crit": "Harjutus: kui bot taganeb, hüppa ja löö kukkumise ajal (ilma sprindita).",
+}
+
+
 def tips(r, top=3):
     vals = dict(r)
     if r.get("reach") is not None and r.get("bot_reach") is not None:
@@ -222,6 +239,11 @@ def chat_lines(r):
              f"Täpsus {fmt(r['accuracy'])}%, w-tap {fmt(r['wtap'])}%, strafe {fmt(r['strafe'])}%."]
     for i, (_, title, fix, _, _) in enumerate(tips(r), 1):
         lines.append(f"[coach] {i}. {title}: {fix.split('. ')[0]}.")
+    t = tips(r, 1)
+    if t and t[0][3] in DRILLS:
+        lines.append("[coach] " + DRILLS[t[0][3]])
+    if r.get("level") is not None:
+        lines.append(f"[coach] Boti raskus nüüd {round(r['level'] * 100)}/100 (kohandub, et mängiksite võrdselt).")
     return [l[:250] for l in lines]
 
 
@@ -244,8 +266,9 @@ def print_report(r, out=sys.stderr):
         p(f"  {name:22s} {('–' if v is None else v)}{unit if v is not None else ''}")
     s = strengths(r)
     if s: p("  TUGEVUSED: " + ", ".join(s))
-    for i, (_, title, fix, _, _) in enumerate(tips(r), 1):
+    for i, (_, title, fix, key, _) in enumerate(tips(r), 1):
         p(f"  {i}. {title}\n     {fix}")
+        if key in DRILLS: p(f"     {DRILLS[key]}")
     p("")
 
 
@@ -264,7 +287,7 @@ def save_round(r):
     return h
 
 
-TREND = [("accuracy", "Täpsus %", True), ("wtap", "W-tap %", True), ("strafe", "Strafe %", True),
+TREND = [("level100", "Boti raskus (sinu tase)", True), ("accuracy", "Täpsus %", True), ("wtap", "W-tap %", True), ("strafe", "Strafe %", True),
          ("first_hit", "Esimene löök %", True), ("spam", "Spämm %", False),
          ("aim_err", "Sihtimise viga °", False), ("combos_taken", "Kombosid said", False)]
 
@@ -291,8 +314,13 @@ def write_html(h, path=REPORT):
     reach = [r["bot_reach"] - r["reach"] for r in h[-10:] if r.get("reach") and r.get("bot_reach")]
     if reach: agg["reach_gap"] = float(np.mean(reach))
     weak = tips(agg, top=4)
-    cards = "".join(f'<div class="tip"><b>{i}. {H.escape(t)}</b><p>{H.escape(fx)}</p></div>'
-                    for i, (_, t, fx, _, _) in enumerate(weak, 1)) or "<p>Nõrkusi ei leitud — tubli!</p>"
+    cards = "".join(f'<div class="tip"><b>{i}. {H.escape(t)}</b><p>{H.escape(fx)}</p>'
+                    + (f'<p><b>{H.escape(DRILLS[k])}</b></p>' if k in DRILLS else '') + '</div>'
+                    for i, (_, t, fx, k, _) in enumerate(weak, 1)) or "<p>Nõrkusi ei leitud — tubli!</p>"
+    lv = [r["level"] for r in h if r.get("level") is not None]
+    if lv:
+        cards += (f'<p class="mut">Boti raskus kohandub sinu järgi (eesmärk: ~50% võite). Praegu '
+                  f'<b>{round(lv[-1] * 100)}/100</b>; kui see tõuseb, lähed sina paremaks.</p>')
     trend = "".join(f'<div class="tr"><span>{lab}</span>{spark([r.get(k) for r in h[-30:]], up)}'
                     f'<b>{fmt(last.get(k))}</b></div>' for k, lab, up in TREND)
     rows = "".join(
@@ -315,7 +343,7 @@ h1{{font-size:22px;margin:4px 0}} h2{{font-size:17px;margin:22px 0 8px}} .mut{{c
 </style></head><body>
 <h1>PvP treener{(' — ' + H.escape(last.get('player') or '')) if last.get('player') else ''}</h1>
 <p class="mut">{len(h)} raundi, võitsid {wins} ({100 * wins / len(h):.0f}%). Viimased 10 raundi põhjal:</p>
-<h2>Mida parandada</h2>{cards}
+<h2>Mida treenida</h2>{cards}
 <h2>Areng (viimased 30 raundi)</h2><div class="grid">{trend}</div>
 <h2>Raundid</h2><div class="tw"><table><tr><th>aeg</th><th>tulemus</th><th>lööke</th><th>täpsus</th>
 <th>w-tap</th><th>strafe</th><th>spämm</th><th>1. löök</th></tr>{rows}</table></div>
