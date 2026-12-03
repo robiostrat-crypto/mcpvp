@@ -236,6 +236,9 @@ class League:
             w[self.bot_ids.index("exploiter")] = 0
         elif "exploiter" in self.files:
             w[self.bot_ids.index("exploiter")] = max(w[self.bot_ids.index("exploiter")], 0.3 * w.sum())
+        hb = np.array([b in HB_IDS for b in self.bot_ids])
+        if hb.any() and w[hb].sum() < 0.5 * w.sum():   # keep human-like bots >= half of the non-self-play games
+            w[hb] *= (w[~hb].sum()) / max(w[hb].sum(), 1e-9)
         w = w / w.sum()
         if self.cur_snap is None:
             return w
