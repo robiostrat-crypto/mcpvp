@@ -124,7 +124,7 @@ function render() {
   const nm = k => ({rush:"inimlik rush",strafe:"inimlik strafe",stap:"inimlik s-tap",wtap:"inimlik w-tap",crit:"inimlik crit",mix:"inimlik segu",
     Raggro:"robot-aimbot aggro",Rstrafer:"robot-aimbot strafer",Rjumper:"robot-aimbot jumper",
     h_rush:"inimlik rush",h_strafe:"inimlik strafe",h_stap:"inimlik s-tap",h_wtap:"inimlik w-tap",h_crit:"inimlik crit",h_mix:"inimlik segu",
-    r_aggro:"robot-aimbot aggro",r_strafer:"robot-aimbot strafer",r_jumper:"robot-aimbot jumper",pro_robot:"robotmudel (eelmine tugevaim)"})[k] || (String(k).startsWith("snap") ? "ise (" + k + ")" : k);
+    r_aggro:"robot-aimbot aggro",r_aggro60:"aimbot aggro 60%",r_aggro80:"aimbot aggro 80%",r_strafer60:"aimbot strafer 60%",r_strafer80:"aimbot strafer 80%",r_jumper60:"aimbot jumper 60%",r_jumper80:"aimbot jumper 80%",Raggro80:"aimbot aggro 80%",Raggro60:"aimbot aggro 60%",r_strafer:"robot-aimbot strafer",r_jumper:"robot-aimbot jumper",pro_robot:"robotmudel (eelmine tugevaim)"})[k] || (String(k).startsWith("snap") ? "ise (" + k + ")" : k);
   const src = [...runs].reverse().find(r => r.opponents && Object.keys(r.opponents).length) || {};
   const opp = Object.entries(src.opponents || {});
   $("styles").innerHTML = (opp.length ? `<p class="note">${esc(src.name)}, viimane hindamine (võit / kaotus):</p>` : `<p class="note">Esimene hindamine tuleb ~7 min pärast käivitust.</p>`) +

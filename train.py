@@ -39,7 +39,10 @@ HB_IDS = [f"h_{v}" for v in HB_VARIANTS]
 # stronger opponents for human policies: robotic scripted aimbots (perfect aim, instant clicks)
 # and the frozen robotic RL model; human-like bots use the "raske" (hard) humanizer
 ROBO_STYLES = ["aggro", "strafer", "jumper"]
-ROBO_IDS = [f"r_{s}" for s in ROBO_STYLES]
+# a ladder of aim skill (0.6 / 0.8 = aim noise ~11 / ~6 deg, 1.0 = perfect) so there is always
+# an opponent the agent can just about beat
+ROBO = [(s, k) for s in ROBO_STYLES for k in (0.6, 0.8, 1.0)]
+ROBO_IDS = [f"r_{s}" if k == 1.0 else f"r_{s}{int(k * 100)}" for s, k in ROBO]
 PRO_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "model", "pvp_bot.pt")
 PRO_IDS = ["pro_robot"] if os.path.exists(PRO_PATH) else []
 HB_LEVEL = os.environ.get("HB_LEVEL", "raske")
@@ -215,10 +218,10 @@ class League:
             hb = self.hb.act(obs)  # full batch (stateful)
             m = ~is_snap & (self.opp < len(HB_IDS))
             a[m] = hb[m]
-            for j, st in enumerate(ROBO_STYLES):
+            for j, (st, sk) in enumerate(ROBO):
                 m = self.opp == len(HB_IDS) + j
                 if m.any():
-                    a[m, :6] = scripted(obs[m], self.rng, 1.0, st); a[m, 6] = np.nan
+                    a[m, :6] = scripted(obs[m], self.rng, sk, st); a[m, 6] = np.nan
             m = (self.opp == len(HB_IDS) + len(ROBO_IDS)) & (self.pro is not None)
             if m.any():
                 a[m, :6] = self.pro.env_action(obs[m], greedy=True); a[m, 6] = np.nan
@@ -360,7 +363,7 @@ def behavior_clone(net, dev, steps, envs=1024, seed=7, bc_ent=0.05):
             print(f"  BC {it}/{steps} nll {-logp.mean().item():.3f} ent {ent.mean().item():.2f}", flush=True)
 
 
-def evaluate(policy, episodes=600, seed=123, greedy=True):
+def evaluate(policy, episodes=300, seed=123, greedy=True):
     """Win/loss vs every strong scripted style (human-like bots for a human policy)."""
     out = {}
     if policy.human:
@@ -377,16 +380,16 @@ def evaluate(policy, episodes=600, seed=123, greedy=True):
                 hb.update(env, d)
                 w += info["win0"].sum(); l += info["win1"].sum(); dn += d.sum()
             out[name] = (w / dn, l / dn)
-        for style in ROBO_STYLES:
+        for style, sk in [(s_, 1.0) for s_ in ROBO_STYLES] + [("aggro", 0.8), ("aggro", 0.6)]:
             rng = np.random.default_rng(seed)
             env = PvPEnv(300, seed=seed)
             policy._hz = None
             o0, o1 = env.obs(0), env.obs(1)
             w = l = dn = 0
             while dn < episodes:
-                o0, o1, _, d, info = env.step(policy.env_action(o0, greedy), scripted(o1, rng, 1.0, style))
+                o0, o1, _, d, info = env.step(policy.env_action(o0, greedy), scripted(o1, rng, sk, style))
                 w += info["win0"].sum(); l += info["win1"].sum(); dn += d.sum()
-            out["R" + style] = (w / dn, l / dn)
+            out["R" + style + ("" if sk == 1.0 else str(int(sk * 100)))] = (w / dn, l / dn)
         return out
     for style in STYLES:
         rng = np.random.default_rng(seed)
