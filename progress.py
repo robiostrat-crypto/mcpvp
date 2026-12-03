@@ -1,7 +1,8 @@
 """Collect training progress from the logs into progress.json (for the live web page)."""
 import json, re, os, time, glob
 HERE = os.path.dirname(os.path.abspath(__file__))
-RUNS = [("Põhitreening", "train_human.log", 0.0), ("Jätkutreening", "train_h2.log", None), ("Tugevad vastased", "train_h3.log", None)]
+RUNS = [("Põhitreening", "train_human.log", 0.0), ("Jätkutreening", "train_h2.log", None)] + \
+    [(f"Tugevad vastased {i + 1}", os.path.basename(p), None) for i, p in enumerate(sorted(glob.glob(os.path.join(HERE, "train_h3_*.log"))))]
 
 def parse(path):
     upd, evals = [], []
