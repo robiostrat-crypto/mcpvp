@@ -5,3 +5,5 @@ bridge/logs/
 bridge/world/
 checkpoints*/history/
 *.log
+checkpoints*/latest.pt
+checkpoints*/elo.json
