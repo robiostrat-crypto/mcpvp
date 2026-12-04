@@ -117,10 +117,16 @@ def metrics(rounds, who):
         sw = np.nonzero(a["swing"] > 0)[0]
         swings += ((a["swing"] > 0) & cb).sum()
         dts = np.diff(sw); acc["click_dt"] += list(dts[(dts > 0) & (dts <= 40)])
-        h = a["hit"] > 0
-        sp = np.maximum(a["sprint"], np.concatenate([[0], a["sprint"][:-1]]))   # a hit ends the sprint
-        hits += h.sum(); sprint_hits += (h & (sp > 0)).sum()
-        crits += (h & (a["ground"] == 0) & (a["vy"] < 0)).sum()
+        # state at the strike: the bot's own hit event arrives ~2 ticks after its click (server round trip),
+        # so use its last click (<= 4 ticks before); the human's hit event arrives on the strike tick
+        hi = np.nonzero(a["hit"] > 0)[0]
+        at = hi
+        if who == "my":
+            at = np.array([next((k for k in range(i, max(i - 5, -1), -1) if a["swing"][k] > 0), i) for i in hi], int)
+        prev = np.maximum(at - 1, 0)
+        hits += len(hi)
+        sprint_hits += int(((a["sprint"][at] > 0) | (a["sprint"][prev] > 0)).sum())
+        crits += int(((a["ground"][at] == 0) & (a["vy"][at] < 0)).sum())
         # reaction: opponent comes into reach (after >= 10 ticks out of it) -> first swing
         inr = a["dist"] < REACH
         i = 10
