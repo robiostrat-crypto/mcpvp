@@ -1,22 +1,23 @@
-  reaktsioon                154 ms     100/100
-  sihtimise viga              6.5°     100/100
-  pööramise kiirus          293°/s     100/100
-  sihtimise värin            2.7/s     100/100
-  kliki rütm (std)          315 ms     100/100
-  täpsus                       59%     100/100
+  reaktsioon                146 ms      97/100
+  sihtimise viga             11.6°     100/100
+  pööramise kiirus          295°/s     100/100
+  sihtimise värin            2.1/s     100/100
+  kliki rütm (std)          354 ms     100/100
+  täpsus                       41%     100/100
   klahvivahetused            7.8/s     100/100
-  reaktsiooni kõikumine     129 ms     100/100
-  hüpe võitluses               34%     100/100
-  tagasi (S)                   46%      45/100
-  strafe                       47%     100/100
-  strafe vahetus            0.45/s      32/100
-  sprindilöök                  27%      42/100
+  reaktsiooni kõikumine     120 ms     100/100
+  hüpe võitluses               32%     100/100
+  tagasi (S)                   47%      44/100
+  strafe                       50%     100/100
+  strafe vahetus            0.40/s      25/100
+  sprindilöök                  26%      40/100
   kriitiline löök              48%     100/100
-  klikid sekundis            1.3/s     100/100
-  kauged löögid                 7%     100/100
-  seisab paigal                 3%     100/100
+  klikid sekundis            1.2/s      95/100
+  kauged löögid                10%     100/100
+  seisab paigal                 2%     100/100
   kombo pikkus           1.1 lööki     100/100
-INIMLIKKUS: 90/100
+INIMLIKKUS: 89/100
+(vs agressiivne + strafe-mängija)
 
 Raskusastmed (võit k.a täiusliku aimiga aimbotid):
   kerge     võit 11%   inimlikkus 91/100
