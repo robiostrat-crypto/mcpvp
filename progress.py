@@ -1,10 +1,12 @@
 """Collect training progress from the logs into progress.json (for the live web page)."""
 import json, re, os, time, glob
+import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 RUNS = [("Põhitreening", "train_human.log", 0.0), ("Jätkutreening", "train_h2.log", None)] + \
     [(f"Tugevad vastased {i + 1}", os.path.basename(p), None) for i, p in enumerate(sorted(glob.glob(os.path.join(HERE, "train_h3_*.log"))))]
 
 style_last = {}
+TEST_ONLY = {"Raggro", "Rstrafer", "Rjumper", "PROhuman"}
 
 
 def parse(path):
@@ -21,8 +23,11 @@ def parse(path):
         elif "EVAL" in line:
             per = {k: float(w) for k, w, _ in re.findall(r"(\w+) ([\d.]+)/([\d.]+)", line)}
             perl = {k: [float(w), float(l)] for k, w, l in re.findall(r"(\w+) ([\d.]+)/([\d.]+)", line)}
-            mw = re.search(r"mean win ([\d.]+)", line)
-            evals.append(dict(steps=last_steps, mean=float(mw.group(1)) if mw else None, per=per, perl=perl))
+            # the web page shows only opponents the bot trains against (perfect-aim aimbots are test-only)
+            per = {k: v for k, v in per.items() if k not in TEST_ONLY}
+            perl = {k: v for k, v in perl.items() if k not in TEST_ONLY}
+            mean = float(np.mean(list(per.values()))) if per else None
+            evals.append(dict(steps=last_steps, mean=mean, per=per, perl=perl))
         elif line.startswith("  MIX "):
             mix = dict(re.findall(r"(\S+) ([\d.]+)", line[6:]))
             if evals: evals[-1]["mix"] = {k: float(v) for k, v in mix.items()}
