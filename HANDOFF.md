@@ -38,3 +38,4 @@
 - 2026-12-03 pilv: treeningu segu parandatud, HANDOFF süsteem loodud.
 - 2026-12-03 arvuti: päris-kliendi bot, vanilla füüsika parandused (knockback, hüppe hõõrdumine), etapid 1–4.
 - 2026-12-03 pilv: pullitud arvuti muudatused, pilve treening jätkub UUE füüsikaga (+ combo vastane), algus checkpoints_h3/latest.pt.
+- 2026-12-04 pilv: treening uue füüsikaga (2 osa), platoo → select_best: uus `model/pvp_bot_human.pt` (s12032029_upd_04540, margin 0.575 vs vana 0.518; inimbotid 97–100%, combo 98%, aimbot 60% 62%). Vana koopia `model/old/pvp_bot_human_pre_np.pt`. Inimlikkus 98/100. Veebimäng uuendatud. Treening peatatud. **Arvutis: `git pull`, siis testi uut mudelit päris MC-s.**

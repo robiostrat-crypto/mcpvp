@@ -1,11 +1,13 @@
-  reaktsioon            152 ms     100/100
-  sihtimise viga          6.6°     100/100
-  pööramise kiirus      308°/s     100/100
-  sihtimise värin        2.8/s     100/100
-  kliki rütm (std)      307 ms     100/100
-  täpsus                   61%     100/100
-  klahvivahetused        7.7/s     100/100
-INIMLIKKUS: 100/100
+  reaktsioon            131 ms      87/100
+  sihtimise viga          4.4°     100/100
+  pööramise kiirus      252°/s     100/100
+  sihtimise värin        3.3/s     100/100
+  kliki rütm (std)      271 ms     100/100
+  täpsus                   71%     100/100
+  klahvivahetused        7.2/s     100/100
+INIMLIKKUS: 98/100
 
 Raskusastmed (võit inimlike botide vastu / inimlikkus):
-  kerge 31% / 100   keskmine 99% / 100   raske 98% / 92
+kerge win 0.22 human 100 {'reaktsioon': '277 ms', 'sihtimise viga': '7.9°', 'pööramise kiirus': '218°/s', 'sihtimise värin': '3.3/s', 'kliki rütm (std)': '351 ms', 'täpsus': '44%', 'klahvivahetused': '6.5/s'}
+keskmine win 0.68 human 98 {'reaktsioon': '133 ms', 'sihtimise viga': '4.5°', 'pööramise kiirus': '267°/s', 'sihtimise värin': '3.3/s', 'kliki rütm (std)': '265 ms', 'täpsus': '70%', 'klahvivahetused': '7.2/s'}
+raske win 0.67 human 92 {'reaktsioon': '71 ms', 'sihtimise viga': '5.3°', 'pööramise kiirus': '328°/s', 'sihtimise värin': '3.0/s', 'kliki rütm (std)': '241 ms', 'täpsus': '63%', 'klahvivahetused': '7.7/s'}
