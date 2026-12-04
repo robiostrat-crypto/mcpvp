@@ -118,7 +118,8 @@ def metrics(rounds, who):
         swings += ((a["swing"] > 0) & cb).sum()
         dts = np.diff(sw); acc["click_dt"] += list(dts[(dts > 0) & (dts <= 40)])
         h = a["hit"] > 0
-        hits += h.sum(); sprint_hits += (h & (a["sprint"] > 0)).sum()
+        sp = np.maximum(a["sprint"], np.concatenate([[0], a["sprint"][:-1]]))   # a hit ends the sprint
+        hits += h.sum(); sprint_hits += (h & (sp > 0)).sum()
         crits += (h & (a["ground"] == 0) & (a["vy"] < 0)).sum()
         # reaction: opponent comes into reach (after >= 10 ticks out of it) -> first swing
         inr = a["dist"] < REACH
