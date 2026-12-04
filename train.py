@@ -54,17 +54,18 @@ PRO_IDS = []
 # the imprecise aimbot rungs (60/80 %) and above all self-play
 TRAIN_ROBO = os.environ.get("TRAIN_ROBO100", "0") == "1"
 HB_LEVEL = os.environ.get("HB_LEVEL", "raske")
-AGENT_LEVEL = os.environ.get("AGENT_LEVEL", "keskmine")
+AGENT_LEVEL = os.environ.get("AGENT_LEVEL", "keskmine")  # humanizer level of the agent, its snapshots and the exploiter
 # style matching (constrained RL): in combat range (< 4 blocks) push the agent's key-hold rates to the rates of
 # real players. Each rate gets a Lagrange multiplier that grows while the rate is above target (and goes negative
 # = bonus while below), so the rates converge to the targets without hand-tuned costs.
-# STYLE_TARGETS="jump,back,strafe" shares of combat time.
+# STYLE_TARGETS="jump,back,strafe,swap,sprint" overrides the targets.
 STYLE_MATCH = os.environ.get("STYLE_MATCH", "0") == "1"
 # jump / back / strafe = share of combat ticks with the key held, swap = strafe direction changes per combat tick
 # (0.05 = 1/s), sprint = share of landed hits that are sprint hits (w-tap / sprint reset)
 STYLE_NAMES = ["jump", "back", "strafe", "swap", "sprint"]
 STYLE_TGT = np.array([float(x) for x in os.environ.get("STYLE_TARGETS", "0.30,0.20,0.55,0.05,0.50").split(",")])
-STYLE_LR, STYLE_MAX = 0.0003, 0.01  # humanizer level of the agent, its snapshots and the exploiter
+STYLE_LR = 0.0003
+STYLE_MAX = np.array([0.01, 0.01, 0.01, 0.05, 0.03])  # swap / sprint are rare events: larger bonus per event
 
 
 class Policy(nn.Module):
