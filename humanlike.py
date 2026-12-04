@@ -15,6 +15,16 @@ NOT fitted to recorded human data, so treat the number as an indicator, not a me
               human >= ~2 ticks (100 ms); a perfectly regular 13-tick rhythm is robotic
   accuracy    hits / swings. human ~50-80 %
   inputs      movement key changes per second. human <= ~8/s
+  -- behaviour details (100 inside the human band, falling to 0 outside it) --
+  react std   reaction-time spread; humans are inconsistent (>= ~1.5 ticks)
+  jump        share of combat time with jump held              human ~15-45 %
+  back        share of combat time walking back (S)            human ~8-35 %
+  strafe      share of combat time strafing (A/D)              human ~35-80 %
+  strafe swap strafe direction changes per second              human ~0.4-2.5/s
+  sprint hit  hits landed while sprinting (w-tap / sprint reset) human ~25-80 %
+  crit        critical hits                                    human ~10-60 %
+  cps         swings per second in combat                      human ~1.3-4/s
+  reach       share of hits from > 2.9 blocks (max reach is 3) human <= ~35 %
 """
 import argparse
 import numpy as np
@@ -27,6 +37,12 @@ from train import Policy
 def lin(x, bad, good):
     """0 at `bad`, 100 at `good` (either direction), clipped."""
     return float(np.clip((x - bad) / (good - bad), 0, 1) * 100)
+
+
+def band(x, lo, hi, slack):
+    """100 inside [lo, hi], linearly down to 0 at `slack` outside it."""
+    d = max(lo - x, x - hi, 0)
+    return float(np.clip(1 - d / slack, 0, 1) * 100)
 
 
 def collect(net, style, n=200, ticks=1500, seed=4):
@@ -42,6 +58,9 @@ def collect(net, style, n=200, ticks=1500, seed=4):
     last_swing = np.full(n, -1)
     intervals = []
     swings = hits = 0
+    jump = back = strafe = swaps = 0
+    prev_side = np.ones(n, np.int64)
+    sprint_hits = crits = far_hits = 0
     for t in range(ticks):
         o = latest(o0)
         dist = o[:, I["dist"]] * 10
@@ -51,6 +70,13 @@ def collect(net, style, n=200, ticks=1500, seed=4):
                          np.maximum(np.maximum(dy - EYE, EYE - (dy + HEIGHT)), 0))
         combat = dist < 4
         raw = net.env_action(o0, greedy=True)
+        h = getattr(getattr(net, "_hz", None), "last_h", None)
+        if h is not None:
+            jump += (combat & (h[:, 2] == 1)).sum()
+            back += (combat & (h[:, 0] == 0)).sum()
+            strafe += (combat & (h[:, 1] != 1)).sum()
+            swaps += (combat & (h[:, 1] != 1) & (prev_side != 1) & (h[:, 1] != prev_side)).sum()
+            prev_side = h[:, 1].copy()
         yaw_d = raw[:, 6] if raw.shape[1] > 6 else YAW_DELTAS[raw[:, 5].astype(np.int64)]
 
         combat_ticks += combat.sum()
@@ -79,6 +105,8 @@ def collect(net, style, n=200, ticks=1500, seed=4):
         hl = env.hit_log.get(0)
         if hl is not None:
             swings += hl["swing"].sum(); hits += hl["hit"].sum()
+            sprint_hits += hl["sprint"].sum(); crits += hl["crit"].sum()
+            far_hits += (hl["hit"] & (reach > 2.9)).sum()
         last_swing[d] = -1; ready_since[d] = -1; prev_turn[d] = 0
     intervals = np.array([i for i in intervals if i <= 40])  # same exchange only
     secs = combat_ticks / 20
@@ -90,6 +118,12 @@ def collect(net, style, n=200, ticks=1500, seed=4):
         click_std=float(intervals.std()) if len(intervals) else 0.0,
         accuracy=hits / max(swings, 1),
         inputs=key_changes / secs,
+        react_std=float(np.std(reactions)) if reactions else 0.0,
+        react_min=float(np.percentile(reactions, 5)) if reactions else 0.0,
+        jump=jump / max(combat_ticks, 1), back=back / max(combat_ticks, 1),
+        strafe=strafe / max(combat_ticks, 1), swaps=swaps / secs,
+        sprint_hit=sprint_hits / max(hits, 1), crit=crits / max(hits, 1),
+        cps=swings / secs, far=far_hits / max(hits, 1),
     )
 
 
@@ -102,6 +136,15 @@ def score(m):
         "kliki rütm (std)": (lin(m["click_std"], 0, 2), f"{m['click_std'] * 50:.0f} ms"),
         "täpsus":           (lin(m["accuracy"], 1.0, 0.8), f"{m['accuracy'] * 100:.0f}%"),
         "klahvivahetused":  (lin(m["inputs"], 20, 8), f"{m['inputs']:.1f}/s"),
+        "reaktsiooni kõikumine": (lin(m["react_std"], 0, 1.5), f"{m['react_std'] * 50:.0f} ms"),
+        "hüpe võitluses":   (band(m["jump"], 0.15, 0.45, 0.3), f"{m['jump'] * 100:.0f}%"),
+        "tagasi (S)":       (band(m["back"], 0.08, 0.35, 0.3), f"{m['back'] * 100:.0f}%"),
+        "strafe":           (band(m["strafe"], 0.35, 0.8, 0.3), f"{m['strafe'] * 100:.0f}%"),
+        "strafe vahetus":   (band(m["swaps"], 0.4, 2.5, 0.4), f"{m['swaps']:.2f}/s"),
+        "sprindilöök":      (band(m["sprint_hit"], 0.25, 0.8, 0.25), f"{m['sprint_hit'] * 100:.0f}%"),
+        "kriitiline löök":  (band(m["crit"], 0.1, 0.6, 0.3), f"{m['crit'] * 100:.0f}%"),
+        "klikid sekundis":  (band(m["cps"], 1.3, 4.0, 1.5), f"{m['cps']:.1f}/s"),
+        "kauged löögid":    (band(m["far"], 0.0, 0.35, 0.3), f"{m['far'] * 100:.0f}%"),
     }
     return np.mean([p[0] for p in parts.values()]), parts
 
@@ -114,5 +157,5 @@ if __name__ == "__main__":
     net = Policy.load(args.ckpt)
     total, parts = score(collect(net, args.style))
     for k, (sc, val) in parts.items():
-        print(f"  {k:18s} {val:>9s}   {sc:5.0f}/100")
+        print(f"  {k:22s} {val:>9s}   {sc:5.0f}/100")
     print(f"INIMLIKKUS: {total:.0f}/100")

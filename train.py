@@ -12,7 +12,7 @@ import argparse, copy, json, os, time
 import numpy as np
 import torch
 import torch.nn as nn
-from env import PvPEnv, OBS_DIM, ACTION_NVEC
+from env import PvPEnv, OBS_DIM, ACTION_NVEC, I as OBS_I, latest
 from bots import scripted, STYLES
 import hybrid
 from human import Humanizer
@@ -54,7 +54,17 @@ PRO_IDS = []
 # the imprecise aimbot rungs (60/80 %) and above all self-play
 TRAIN_ROBO = os.environ.get("TRAIN_ROBO100", "0") == "1"
 HB_LEVEL = os.environ.get("HB_LEVEL", "raske")
-AGENT_LEVEL = os.environ.get("AGENT_LEVEL", "keskmine")  # humanizer level of the agent, its snapshots and the exploiter
+AGENT_LEVEL = os.environ.get("AGENT_LEVEL", "keskmine")
+# style matching (constrained RL): in combat range (< 4 blocks) push the agent's key-hold rates to the rates of
+# real players. Each rate gets a Lagrange multiplier that grows while the rate is above target (and goes negative
+# = bonus while below), so the rates converge to the targets without hand-tuned costs.
+# STYLE_TARGETS="jump,back,strafe" shares of combat time.
+STYLE_MATCH = os.environ.get("STYLE_MATCH", "0") == "1"
+# jump / back / strafe = share of combat ticks with the key held, swap = strafe direction changes per combat tick
+# (0.05 = 1/s), sprint = share of landed hits that are sprint hits (w-tap / sprint reset)
+STYLE_NAMES = ["jump", "back", "strafe", "swap", "sprint"]
+STYLE_TGT = np.array([float(x) for x in os.environ.get("STYLE_TARGETS", "0.30,0.20,0.55,0.05,0.50").split(",")])
+STYLE_LR, STYLE_MAX = 0.0003, 0.01  # humanizer level of the agent, its snapshots and the exploiter
 
 
 class Policy(nn.Module):
@@ -535,7 +545,13 @@ def main():
     t0, steps = time.time(), 0
     ep_ret, ep_rets, wins, losses, eps_done = np.zeros(N), [], 0, 0, 0
 
+    st_lam = np.zeros(len(STYLE_NAMES))
+    lam_path = os.path.join(args.out, "style_lambda.json")
+    if STYLE_MATCH and os.path.exists(lam_path):
+        st_lam = np.array(json.load(open(lam_path)))
+    st_prev = np.ones(N, np.int64)
     for upd in range(1, total_updates + 1):
+        st_sum, st_n = np.zeros(len(STYLE_NAMES)), np.zeros(len(STYLE_NAMES))
         opt.param_groups[0]["lr"] = args.lr * (1 - (upd - 1) / total_updates)
         frac = (upd - 1) / total_updates
         ent_coef = args.ent_coef if args.ent_final is None else args.ent_coef + (args.ent_final - args.ent_coef) * frac
@@ -554,7 +570,22 @@ def main():
                 act0 = hz.to_raw(xn, an)
             else:
                 act0 = net.mapper(o0, an) if net.mapper else an
+            if STYLE_MATCH:
+                h = hz.last_h if hz else an
+                near = latest(o0)[:, OBS_I["dist"]] * 10 < 4
+                swap = (h[:, 1] != 1) & (st_prev != 1) & (h[:, 1] != st_prev)
+                st_prev = h[:, 1].copy()
+                ind = np.stack([h[:, 2] == 1, h[:, 0] == 0, h[:, 1] != 1, swap], 1).astype(np.float32)
+                st_sum[:4] += ind[near].sum(0); st_n[:4] += int(near.sum())
+                style_cost = ((ind - STYLE_TGT[:4]) @ st_lam[:4]) * near
             o0, o1, r, d, info = env.step(act0, league.act(o1))
+            if STYLE_MATCH:
+                hl = env.hit_log.get(0)
+                if hl is not None:   # sprint hits: bonus while below target (multiplier sign is flipped)
+                    hit = hl["hit"].astype(bool)
+                    st_sum[4] += hl["sprint"][hit].sum(); st_n[4] += hit.sum()
+                    style_cost = style_cost - st_lam[4] * hit * (hl["sprint"].astype(np.float32) - STYLE_TGT[4]) * 10
+                r = r - style_cost.astype(r.dtype)
             xn = hz.observe(o0) if hz else o0
             B_o[t], B_a[t], B_lp[t], B_v[t] = x, a, lp, v
             B_r[t] = torch.from_numpy(r).to(dev); B_d[t] = torch.from_numpy(d.astype(np.float32)).to(dev)
@@ -568,6 +599,16 @@ def main():
                 league.record(idx, info["win0"], info["win1"])
                 league.assign(idx)
         steps += N * T
+        if STYLE_MATCH and st_n.min() > 0:
+            rate = st_sum / st_n
+            err = rate - STYLE_TGT
+            err[3] *= 10    # swap is a per-tick event rate (target 0.05): scale like the others
+            err[4] *= -1    # sprint share: multiplier grows while BELOW target
+            st_lam = np.clip(st_lam + STYLE_LR * err, -STYLE_MAX, STYLE_MAX)
+            if upd % 10 == 0:
+                print("  STYLE " + "  ".join(f"{k} {v:.2f}/{t:.2f} l{l:+.4f}" for k, v, t, l in
+                                            zip(STYLE_NAMES, rate, STYLE_TGT, st_lam)), flush=True)
+                json.dump(st_lam.tolist(), open(lam_path, "w"))
 
         with torch.no_grad():
             nv = net.v(torch.from_numpy(xn).to(dev)).squeeze(-1)
