@@ -234,7 +234,12 @@ class League:
         p(1-p) peaks at even matches (most informative games); (1-p)^2 keeps some pressure from
         opponents it still loses to; the floor keeps every opponent in rotation (no forgetting)."""
         p = self.elo.expected("agent", name)
-        return p * (1 - p) + 0.15 * (1 - p) ** 2 + 0.02
+        w = p * (1 - p) + 0.15 * (1 - p) ** 2 + 0.02
+        # nearly hopeless opponents (agent wins < 10 %): the games are almost all losses with little to learn
+        # from (r_jumper80 at 3 % got the MOST weight of all bots) -> scale down, keep 1/4 so nothing is forgotten
+        if p < 0.1:
+            w *= max(p / 0.1, 0.25)
+        return w
 
     def pick_snapshot(self):
         """Pick the snapshot to play against this update, by how much it teaches."""
