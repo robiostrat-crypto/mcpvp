@@ -25,6 +25,8 @@ NOT fitted to recorded human data, so treat the number as an indicator, not a me
   crit        critical hits                                    human ~10-60 %
   cps         swings per second in combat                      human ~1.3-4/s
   reach       share of hits from > 2.9 blocks (max reach is 3) human <= ~35 %
+  still       share of combat time standing still              human <= ~12 %
+  combo       mean length of hit streaks (hits in a row without being hit) human ~1-3
 """
 import argparse
 import numpy as np
@@ -61,6 +63,8 @@ def collect(net, style, n=200, ticks=1500, seed=4):
     jump = back = strafe = swaps = 0
     prev_side = np.ones(n, np.int64)
     sprint_hits = crits = far_hits = 0
+    still = 0
+    streak = np.zeros(n, int); streaks = []
     for t in range(ticks):
         o = latest(o0)
         dist = o[:, I["dist"]] * 10
@@ -107,7 +111,14 @@ def collect(net, style, n=200, ticks=1500, seed=4):
             swings += hl["swing"].sum(); hits += hl["hit"].sum()
             sprint_hits += hl["sprint"].sum(); crits += hl["crit"].sum()
             far_hits += (hl["hit"] & (reach > 2.9)).sum()
+            streak += hl["hit"]
+        hl1 = env.hit_log.get(1)
+        if hl1 is not None:
+            broke = hl1["hit"] & (streak > 0)
+            streaks.extend(streak[broke]); streak[hl1["hit"]] = 0
+        still += (combat & (np.hypot(env.vel[:, 0, 0], env.vel[:, 0, 2]) < 0.02)).sum()
         last_swing[d] = -1; ready_since[d] = -1; prev_turn[d] = 0
+        streaks.extend(streak[d & (streak > 0)]); streak[d] = 0
     intervals = np.array([i for i in intervals if i <= 40])  # same exchange only
     secs = combat_ticks / 20
     return dict(
@@ -124,6 +135,8 @@ def collect(net, style, n=200, ticks=1500, seed=4):
         strafe=strafe / max(combat_ticks, 1), swaps=swaps / secs,
         sprint_hit=sprint_hits / max(hits, 1), crit=crits / max(hits, 1),
         cps=swings / secs, far=far_hits / max(hits, 1),
+        still=still / max(combat_ticks, 1),
+        combo=float(np.mean(list(streaks) + list(streak[streak > 0]))) if (len(streaks) or (streak > 0).any()) else 0.0,
     )
 
 
@@ -145,6 +158,8 @@ def score(m):
         "kriitiline löök":  (band(m["crit"], 0.1, 0.6, 0.3), f"{m['crit'] * 100:.0f}%"),
         "klikid sekundis":  (band(m["cps"], 1.3, 4.0, 1.5), f"{m['cps']:.1f}/s"),
         "kauged löögid":    (band(m["far"], 0.0, 0.35, 0.3), f"{m['far'] * 100:.0f}%"),
+        "seisab paigal":    (band(m["still"], 0.0, 0.12, 0.2), f"{m['still'] * 100:.0f}%"),
+        "kombo pikkus":     (band(m["combo"], 1.0, 3.0, 2.0), f"{m['combo']:.1f} lööki"),
     }
     return np.mean([p[0] for p in parts.values()]), parts
 

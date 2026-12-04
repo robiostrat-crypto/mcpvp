@@ -11,7 +11,7 @@ ck = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "checkpoints_h3", 
 RANGES = {"reaktsioon": "≥ 150 ms", "sihtimise viga": "≥ 3°", "pööramise kiirus": "≤ 360°/s", "sihtimise värin": "≤ 4/s",
           "kliki rütm (std)": "≥ 100 ms", "täpsus": "≤ 80%", "klahvivahetused": "≤ 8/s", "reaktsiooni kõikumine": "≥ 75 ms",
           "hüpe võitluses": "15–40%", "tagasi (S)": "10–30%", "strafe": "40–75%", "strafe vahetus": "1–2.2/s",
-          "sprindilöök": "50–85%", "kriitiline löök": "10–60%", "klikid sekundis": "1.3–4/s", "kauged löögid": "≤ 35%"}
+          "sprindilöök": "50–85%", "kriitiline löök": "10–60%", "klikid sekundis": "1.3–4/s", "kauged löögid": "≤ 35%", "seisab paigal": "≤ 12%", "kombo pikkus": "1–3"}
 out = dict(updated=time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime()), ckpt=os.path.basename(ck))
 total, parts = humanlike.score(humanlike.collect(Policy.load(ck), "aggro", n=100, ticks=800))
 out["humanlike"] = round(total)
