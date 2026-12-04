@@ -139,7 +139,7 @@ function render() {
   (() => {
     const bs = data.bot_stats, bar = (sc) => `<div class="t" style="display:flex;flex:1;height:8px"><i style="width:${sc}%;background:${sc>=90?"var(--good)":sc>=60?"#d9a400":"var(--bad)"}"></i></div>`;
     if (!bs) { $("bs-note").textContent = "Statistika tuleb ~10 min jooksul."; return; }
-    $("bs-note").textContent = `Mõõdetud ${bs.updated} (${bs.ckpt}), simulaatoris. Vahemik = päris mängija.`;
+    $("bs-note").textContent = `Mõõdetud ${bs.updated} (${bs.ckpt}), simulaatoris, ${bs.note || "vs agressiivne vastane"}. Vahemik = päris mängija. NB: allpool „live” numbrid tulevad kõigist treeningvastastest (ka iseenda vastu), seepärast erinevad need veidi.`;
     $("bs-hl").textContent = `Inimlikkus ${bs.humanlike}/100`;
     $("bs-metrics").innerHTML = bs.metrics.map(m => `<div style="padding:7px 0;border-bottom:1px solid var(--line)"><div style="display:flex;justify-content:space-between;gap:8px;font-size:14px"><span>${esc(m.name)}</span><span><b>${esc(m.value)}</b> <small style="color:var(--mut)">inimene ${esc(m.human)}</small></span></div><div style="display:flex;margin-top:5px">${bar(m.score)}</div></div>`).join("");
     const ST = {jump:["hüpe võitluses",0.15,0.40,1], back:["tagasi (S)",0.10,0.30,1], strafe:["strafe",0.40,0.75,1], swap:["strafe vahetus /s",0.05,0.11,20], sprint:["sprindilöök",0.50,0.85,1]};

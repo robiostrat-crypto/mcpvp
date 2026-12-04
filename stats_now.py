@@ -12,8 +12,10 @@ RANGES = {"reaktsioon": "≥ 150 ms", "sihtimise viga": "≥ 3°", "pööramise 
           "kliki rütm (std)": "≥ 100 ms", "täpsus": "≤ 80%", "klahvivahetused": "≤ 8/s", "reaktsiooni kõikumine": "≥ 75 ms",
           "hüpe võitluses": "15–40%", "tagasi (S)": "10–30%", "strafe": "40–75%", "strafe vahetus": "1–2.2/s",
           "sprindilöök": "50–85%", "kriitiline löök": "10–60%", "klikid sekundis": "1.3–4/s", "kauged löögid": "≤ 35%", "seisab paigal": "≤ 12%", "kombo pikkus": "1–3"}
-out = dict(updated=time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime()), ckpt=os.path.basename(ck))
-total, parts = humanlike.score(humanlike.collect(Policy.load(ck), "aggro", n=100, ticks=800))
+out = dict(note="vs agressiivne + strafe-mängija (keskmine)", updated=time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime()), ckpt=os.path.basename(ck))
+# measured against both an aggressive and a strafing opponent and averaged: with one opponent style the
+# numbers differed a lot from the live training numbers (which come from all training opponents)
+total, parts = humanlike.score(humanlike.collect_multi(lambda: Policy.load(ck), n=100, ticks=800))
 out["humanlike"] = round(total)
 out["metrics"] = [dict(name=k, value=v, score=round(sc), human=RANGES.get(k, "")) for k, (sc, v) in parts.items()]
 tech = {}

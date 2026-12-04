@@ -140,6 +140,12 @@ def collect(net, style, n=200, ticks=1500, seed=4):
     )
 
 
+def collect_multi(load, styles=("aggro", "strafer"), **kw):
+    """Average the measurements over several opponent styles; load() returns a fresh policy."""
+    ms = [collect(load(), st, **kw) for st in styles]
+    return {k: float(np.mean([m[k] for m in ms])) for k in ms[0]}
+
+
 def score(m):
     parts = {
         "reaktsioon":       (lin(m["reaction"], 0, 3), f"{m['reaction'] * 50:.0f} ms"),
@@ -167,10 +173,12 @@ def score(m):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("ckpt")
-    ap.add_argument("--style", default="aggro")
+    ap.add_argument("--style", default="both", help="aggro, strafer, ... or both (= aggro + strafer averaged)")
     args = ap.parse_args()
-    net = Policy.load(args.ckpt)
-    total, parts = score(collect(net, args.style))
+    if args.style == "both":
+        total, parts = score(collect_multi(lambda: Policy.load(args.ckpt)))
+    else:
+        total, parts = score(collect(Policy.load(args.ckpt), args.style))
     for k, (sc, val) in parts.items():
         print(f"  {k:22s} {val:>9s}   {sc:5.0f}/100")
     print(f"INIMLIKKUS: {total:.0f}/100")

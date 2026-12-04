@@ -25,7 +25,7 @@ for f in cands:
     hl = 0.0
     if args.human_weight:
         import humanlike
-        hl, _ = humanlike.score(humanlike.collect(Policy.load(f), "aggro", n=100, ticks=800))
+        hl, _ = humanlike.score(humanlike.collect_multi(lambda: Policy.load(f), n=100, ticks=800))
     score = margin + args.human_weight * hl / 100
     print(f"{os.path.basename(f)}  score {score:+.3f}  margin {margin:+.3f}  human {hl:.0f}  " +
           "  ".join(f"{k} {w:.2f}/{l:.2f}" for k, (w, l) in ev.items()), flush=True)
