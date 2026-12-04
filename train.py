@@ -54,6 +54,7 @@ PRO_IDS = []
 # the imprecise aimbot rungs (60/80 %) and above all self-play
 TRAIN_ROBO = os.environ.get("TRAIN_ROBO100", "0") == "1"
 HB_LEVEL = os.environ.get("HB_LEVEL", "raske")
+USER_LEVEL = os.environ.get("USER_LEVEL", "tipp")  # tested: "kiire" made the clone weaker (83% bot wins vs 50% at tipp)
 AGENT_LEVEL = os.environ.get("AGENT_LEVEL", "keskmine")  # humanizer level of the agent, its snapshots and the exploiter
 # style matching (constrained RL): in combat range (< 4 blocks) push the agent's key-hold rates to the rates of
 # real players. Each rate gets a Lagrange multiplier that grows while the rate is above target (and goes negative
@@ -431,6 +432,9 @@ class HumanBots:
     def __init__(self, n, rng):
         self.t = Teacher(n, rng)
         self.hz = Humanizer(n, seed=int(rng.integers(1 << 30)), level=HB_LEVEL)
+        # the user clone plays with the user's real reaction (~164 ms with no bot pipeline lag) and aim
+        self.hz_u = Humanizer(n, seed=int(rng.integers(1 << 30)), level=USER_LEVEL)
+        self.is_user = np.zeros(n, bool)
         self.rng = rng
 
     def set(self, idx, variant_codes):
@@ -438,6 +442,7 @@ class HumanBots:
             self.t.f[k][idx] = False
         for i, v in zip(idx, variant_codes):
             name = HB_VARIANTS[v]
+            self.is_user[i] = name == "user"
             if name == "mix":
                 for k, p in Teacher.FLAGS.items():
                     self.t.f[k][i] = self.rng.random() < p
@@ -446,7 +451,15 @@ class HumanBots:
 
     def act(self, obs):
         x = self.hz.observe(obs)
-        return self.hz.to_raw(x, self.t.act(x))
+        if not self.is_user.any():
+            return self.hz.to_raw(x, self.t.act(x))
+        xu = self.hz_u.observe(obs)
+        xc = x.copy(); xc[self.is_user] = xu[self.is_user]
+        h = self.t.act(xc)                      # one Teacher step (it keeps per-tick timers)
+        out = self.hz.to_raw(x, h)
+        ou = self.hz_u.to_raw(xu, h)
+        out[self.is_user] = ou[self.is_user]
+        return out
 
     def update(self, env, done):
         self.t.update(env, done, player=1, redraw=False)
