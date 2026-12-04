@@ -19,3 +19,6 @@
 INIMLIKKUS: 90/100
 
 Raskusastmed (võit kõigi testvastaste vastu / inimlikkus):
+kerge win 0.11 human 91 {'reaktsioon': '
+keskmine win 0.61 human 90 {'reaktsioon'
+raske win 0.62 human 88 {'reaktsioon': '
