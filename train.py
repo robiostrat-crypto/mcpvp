@@ -64,7 +64,11 @@ STYLE_MATCH = os.environ.get("STYLE_MATCH", "0") == "1"
 # (0.05 = 1/s), sprint = share of landed hits that are sprint hits (w-tap / sprint reset)
 STYLE_NAMES = ["jump", "back", "strafe", "swap", "sprint"]
 STYLE_TGT = np.array([float(x) for x in os.environ.get("STYLE_TARGETS", "0.30,0.20,0.55,0.05,0.50").split(",")])
-STYLE_LR = 0.0003
+# human bands (same as humanlike.py): no pressure inside the band, the multiplier decays to 0 there.
+# A single target made the rates oscillate around it (strafe 22% -> 73% -> 58% -> 89%).
+STYLE_LO = np.array([0.18, 0.10, 0.38, 0.025, 0.28])
+STYLE_HI = np.array([0.42, 0.32, 0.75, 0.11, 0.78])
+STYLE_LR = 0.001
 STYLE_MAX = np.array([0.01, 0.01, 0.01, 0.05, 0.03])  # swap / sprint are rare events: larger bonus per event
 
 
@@ -602,10 +606,12 @@ def main():
         steps += N * T
         if STYLE_MATCH and st_n.min() > 0:
             rate = st_sum / st_n
-            err = rate - STYLE_TGT
+            err = np.where(rate > STYLE_HI, rate - STYLE_HI, np.where(rate < STYLE_LO, rate - STYLE_LO, 0.0))
             err[3] *= 10    # swap is a per-tick event rate (target 0.05): scale like the others
             err[4] *= -1    # sprint share: multiplier grows while BELOW target
-            st_lam = np.clip(st_lam + STYLE_LR * err, -STYLE_MAX, STYLE_MAX)
+            inside = err == 0
+            st_lam = np.where(inside, st_lam * 0.97, st_lam + STYLE_LR * err)
+            st_lam = np.clip(st_lam, -STYLE_MAX, STYLE_MAX)
             if upd % 10 == 0:
                 print("  STYLE " + "  ".join(f"{k} {v:.2f}/{t:.2f} l{l:+.4f}" for k, v, t, l in
                                             zip(STYLE_NAMES, rate, STYLE_TGT, st_lam)), flush=True)
