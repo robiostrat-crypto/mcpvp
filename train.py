@@ -54,6 +54,7 @@ PRO_IDS = []
 # the imprecise aimbot rungs (60/80 %) and above all self-play
 TRAIN_ROBO = os.environ.get("TRAIN_ROBO100", "0") == "1"
 HB_LEVEL = os.environ.get("HB_LEVEL", "raske")
+USER_SHARE = float(os.environ.get("USER_SHARE", "0.3"))
 USER_LEVEL = os.environ.get("USER_LEVEL", "tipp")  # tested: "kiire" made the clone weaker (83% bot wins vs 50% at tipp)
 AGENT_LEVEL = os.environ.get("AGENT_LEVEL", "keskmine")  # humanizer level of the agent, its snapshots and the exploiter
 # style matching (constrained RL): in combat range (< 4 blocks) push the agent's key-hold rates to the rates of
@@ -267,6 +268,9 @@ class League:
         hb = np.array([b in HB_IDS for b in self.bot_ids])
         if hb.any() and w[hb].sum() < 0.5 * w.sum():   # keep human-like bots >= half of the non-self-play games
             w[hb] *= (w[~hb].sum()) / max(w[hb].sum(), 1e-9)
+        if "h_user" in self.bot_ids:   # the user clone (real games) gets >= USER_SHARE of the non-self-play games
+            u = self.bot_ids.index("h_user"); rest = w.sum() - w[u]
+            w[u] = max(w[u], USER_SHARE / (1 - USER_SHARE) * rest)
         w = w / w.sum()
         if self.cur_snap is None:
             return w
