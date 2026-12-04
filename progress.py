@@ -4,6 +4,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 RUNS = [("Põhitreening", "train_human.log", 0.0), ("Jätkutreening", "train_h2.log", None)] + \
     [(f"Tugevad vastased {i + 1}", os.path.basename(p), None) for i, p in enumerate(sorted(glob.glob(os.path.join(HERE, "train_h3_*.log"))))]
 
+style_last = {}
+
+
 def parse(path):
     upd, evals = [], []
     if not os.path.exists(path): return upd, evals
@@ -23,6 +26,9 @@ def parse(path):
         elif line.startswith("  MIX "):
             mix = dict(re.findall(r"(\S+) ([\d.]+)", line[6:]))
             if evals: evals[-1]["mix"] = {k: float(v) for k, v in mix.items()}
+        elif line.startswith("  STYLE "):
+            st = re.findall(r"(\w+) ([\d.]+)/([\d.]+) l([+-][\d.]+)", line)
+            if st: style_last[path] = {k: float(v) for k, v, _, _ in st}
         elif line.startswith("  WINP "):
             if evals: evals[-1]["winp"] = {k: float(v) for k, v in re.findall(r"(\S+) ([\d.]+)", line[7:])}
     return upd, evals
@@ -61,6 +67,11 @@ if xs:
         out["exploiter"] = dict(steps=xu[-1]["steps"], win=xu[-1]["win"], loss=xu[-1]["loss"], sps=xu[-1]["sps"])
         if out["runs"] and out["runs"][-1]["running"] and time.time() - os.path.getmtime(xs[-1]) < 120:
             out["runs"][-1]["sps_x"] = xu[-1]["sps"]
+if out["runs"]:
+    out["style"] = style_last.get(os.path.join(HERE, [l for n, l, _ in RUNS if n == out["runs"][-1]["name"]][0]), {})
+bs = os.path.join(HERE, "bot_stats.json")
+if os.path.exists(bs):
+    out["bot_stats"] = json.load(open(bs))
 hl = os.path.join(HERE, "humanlike_final.txt")
 if os.path.exists(hl):
     out["final"] = open(hl).read()[-3000:]

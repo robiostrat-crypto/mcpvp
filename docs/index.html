@@ -68,6 +68,17 @@ pre{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-r
   <p id="xline" class="note" style="margin:8px 0 0"></p></div>
 </div></section>
 
+<section class="band"><div class="wrap">
+  <h2>Põhiboti statistika (treeningus olev versioon)</h2>
+  <p class="note" id="bs-note">Laadin…</p>
+  <div id="bs-hl" style="font:700 28px Inter,sans-serif;margin:6px 0 10px"></div>
+  <div id="bs-metrics"></div>
+  <h3 style="margin-top:20px">Treeningu inimlikkuse surve (live)</h3>
+  <p class="note">Iga mõõdik peab jääma päris mängija vahemikku. Väljas olles saab bot karistuse/boonuse, sees mitte.</p>
+  <div id="bs-style"></div>
+  <h3 style="margin-top:20px">Tehnikad ja strateegia</h3>
+  <div id="bs-tech" style="overflow-x:auto"></div>
+</div></section>
 <section class="band"><div class="wrap two">
   <div>
     <h2>Vastased</h2>
@@ -125,6 +136,22 @@ function render() {
   $("f-sps").textContent = cur.running ? Math.round((cur.sps + (cur.sps_x || 0)) / 1000) + "k" : "0";
   $("f-sps").title = cur.sps_x ? `põhibot ${Math.round(cur.sps/1000)}k + exploiter ${Math.round(cur.sps_x/1000)}k` : "";
   $("f-elo").textContent = cur.elo;
+  (() => {
+    const bs = data.bot_stats, bar = (sc) => `<div class="t" style="display:flex;flex:1;height:8px"><i style="width:${sc}%;background:${sc>=90?"var(--good)":sc>=60?"#d9a400":"var(--bad)"}"></i></div>`;
+    if (!bs) { $("bs-note").textContent = "Statistika tuleb ~10 min jooksul."; return; }
+    $("bs-note").textContent = `Mõõdetud ${bs.updated} (${bs.ckpt}), simulaatoris. Vahemik = päris mängija.`;
+    $("bs-hl").textContent = `Inimlikkus ${bs.humanlike}/100`;
+    $("bs-metrics").innerHTML = bs.metrics.map(m => `<div style="padding:7px 0;border-bottom:1px solid var(--line)"><div style="display:flex;justify-content:space-between;gap:8px;font-size:14px"><span>${esc(m.name)}</span><span><b>${esc(m.value)}</b> <small style="color:var(--mut)">inimene ${esc(m.human)}</small></span></div><div style="display:flex;margin-top:5px">${bar(m.score)}</div></div>`).join("");
+    const ST = {jump:["hüpe võitluses",0.15,0.40,1], back:["tagasi (S)",0.10,0.30,1], strafe:["strafe",0.40,0.75,1], swap:["strafe vahetus /s",0.05,0.11,20], sprint:["sprindilöök",0.50,0.85,1]};
+    const st = data.style || {};
+    $("bs-style").innerHTML = Object.keys(st).length ? Object.entries(ST).map(([k,[n,lo,hi,mul]]) => { const v = st[k]; if (v == null) return ""; const ok = v >= lo && v <= hi;
+      const f = x => mul === 1 ? Math.round(x*100)+"%" : (x*mul).toFixed(1);
+      return `<div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 8px;padding:7px 0;border-bottom:1px solid var(--line);font-size:14px"><span>${n}: <b>${f(v)}</b> <small style="color:var(--mut)">(${f(lo)}–${f(hi)})</small></span><span>${ok ? "✅ vahemikus" : (v < lo ? "⬆ liiga vähe" : "⬇ liiga palju")}</span></div>`; }).join("") : `<p class="note">Pole veel andmeid.</p>`;
+    const tk = bs.techniques || {}, names = Object.keys(tk), rows = names.length ? Object.keys(tk[names[0]]) : [];
+    const vn = {aggro:"vs agressiivne", strafer:"vs strafe-mängija"};
+    $("bs-tech").innerHTML = rows.length ? `<table style="width:100%;border-collapse:collapse;font-size:14px"><tr><th style="text-align:left">tehnika</th>${names.map(n=>`<th style="text-align:right">${vn[n]||n}</th>`).join("")}</tr>` +
+      rows.map(r => `<tr style="border-top:1px solid var(--line)"><td>${esc(r)}</td>${names.map(n=>`<td style="text-align:right">${esc(tk[n][r])}</td>`).join("")}</tr>`).join("") + `</table>` : "";
+  })();
   const nm = k => ({rush:"inimlik rush",strafe:"inimlik strafe",stap:"inimlik s-tap",wtap:"inimlik w-tap",crit:"inimlik crit",mix:"inimlik segu",
     Raggro:"robot-aimbot aggro",Rstrafer:"robot-aimbot strafer",Rjumper:"robot-aimbot jumper",
     h_rush:"inimlik rush",h_strafe:"inimlik strafe",h_stap:"inimlik s-tap",h_wtap:"inimlik w-tap",h_crit:"inimlik crit",h_mix:"inimlik segu",

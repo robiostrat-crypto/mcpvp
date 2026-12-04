@@ -17,11 +17,11 @@ NOT fitted to recorded human data, so treat the number as an indicator, not a me
   inputs      movement key changes per second. human <= ~8/s
   -- behaviour details (100 inside the human band, falling to 0 outside it) --
   react std   reaction-time spread; humans are inconsistent (>= ~1.5 ticks)
-  jump        share of combat time with jump held              human ~15-45 %
-  back        share of combat time walking back (S)            human ~8-35 %
-  strafe      share of combat time strafing (A/D)              human ~35-80 %
-  strafe swap strafe direction changes per second              human ~0.4-2.5/s
-  sprint hit  hits landed while sprinting (w-tap / sprint reset) human ~25-80 %
+  jump        share of combat time with jump held              human ~15-40 %
+  back        share of combat time walking back (S)            human ~10-30 %
+  strafe      share of combat time strafing (A/D)              human ~40-75 %
+  strafe swap strafe direction changes per second              human ~1-2.2/s
+  sprint hit  hits landed while sprinting (w-tap / sprint reset) human ~50-85 %
   crit        critical hits                                    human ~10-60 %
   cps         swings per second in combat                      human ~1.3-4/s
   reach       share of hits from > 2.9 blocks (max reach is 3) human <= ~35 %
@@ -137,11 +137,11 @@ def score(m):
         "täpsus":           (lin(m["accuracy"], 1.0, 0.8), f"{m['accuracy'] * 100:.0f}%"),
         "klahvivahetused":  (lin(m["inputs"], 20, 8), f"{m['inputs']:.1f}/s"),
         "reaktsiooni kõikumine": (lin(m["react_std"], 0, 1.5), f"{m['react_std'] * 50:.0f} ms"),
-        "hüpe võitluses":   (band(m["jump"], 0.15, 0.45, 0.3), f"{m['jump'] * 100:.0f}%"),
-        "tagasi (S)":       (band(m["back"], 0.08, 0.35, 0.3), f"{m['back'] * 100:.0f}%"),
-        "strafe":           (band(m["strafe"], 0.35, 0.8, 0.3), f"{m['strafe'] * 100:.0f}%"),
-        "strafe vahetus":   (band(m["swaps"], 0.4, 2.5, 0.4), f"{m['swaps']:.2f}/s"),
-        "sprindilöök":      (band(m["sprint_hit"], 0.25, 0.8, 0.25), f"{m['sprint_hit'] * 100:.0f}%"),
+        "hüpe võitluses":   (band(m["jump"], 0.15, 0.40, 0.3), f"{m['jump'] * 100:.0f}%"),
+        "tagasi (S)":       (band(m["back"], 0.10, 0.30, 0.3), f"{m['back'] * 100:.0f}%"),
+        "strafe":           (band(m["strafe"], 0.40, 0.75, 0.3), f"{m['strafe'] * 100:.0f}%"),
+        "strafe vahetus":   (band(m["swaps"], 1.0, 2.2, 0.8), f"{m['swaps']:.2f}/s"),
+        "sprindilöök":      (band(m["sprint_hit"], 0.50, 0.85, 0.4), f"{m['sprint_hit'] * 100:.0f}%"),
         "kriitiline löök":  (band(m["crit"], 0.1, 0.6, 0.3), f"{m['crit'] * 100:.0f}%"),
         "klikid sekundis":  (band(m["cps"], 1.3, 4.0, 1.5), f"{m['cps']:.1f}/s"),
         "kauged löögid":    (band(m["far"], 0.0, 0.35, 0.3), f"{m['far'] * 100:.0f}%"),
