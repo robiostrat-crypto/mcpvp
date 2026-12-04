@@ -34,7 +34,7 @@ MODES = {"raw": (ACTION_NVEC, None), "hybrid": (hybrid.HYB_NVEC, hybrid.to_raw)}
 BOT_IDS = [f"{s}@{k}" for s in STYLES for k in (1.0, 0.4)]
 ANCHOR = "aggro@1.0"
 # human-like scripted opponents (Teacher techniques through the Humanizer), used for human policies
-HB_VARIANTS = ["rush", "strafe", "stap", "wtap", "crit", "mix", "combo"]
+HB_VARIANTS = ["rush", "strafe", "stap", "wtap", "crit", "mix", "combo", "user"]
 HB_IDS = [f"h_{v}" for v in HB_VARIANTS]
 # stronger opponents for human policies: robotic scripted aimbots (perfect aim, instant clicks)
 # and the frozen robotic RL model; human-like bots use the "raske" (hard) humanizer
@@ -341,7 +341,7 @@ class Teacher:
       crit        - jump near the opponent, sprint off, crit-only strikes
     Base behaviour: sprint at the opponent, strike at 2.95 blocks, jump obstacles.
     """
-    FLAGS = {"strafe": 0.5, "stap": 0.5, "wtap": 0.6, "jreset": 0.4, "crit": 0.25, "combo": 0.0}
+    FLAGS = {"strafe": 0.5, "stap": 0.5, "wtap": 0.6, "jreset": 0.4, "crit": 0.25, "combo": 0.0, "user": 0.0}
 
     def __init__(self, n, rng):
         self.n, self.rng = n, rng
@@ -352,6 +352,7 @@ class Teacher:
         self.since_hit = np.full(n, 99)
         self.since_swing = np.full(n, 99)
         self.wtap_len = rng.integers(1, 3, n)
+        self._uside = None
 
     def _draw(self, idx):
         for k, p in self.FLAGS.items():
@@ -387,6 +388,26 @@ class Teacher:
         h[co, 0], h[co, 2], h[co, 3], h[co, 4] = 2, 0, 1, 2
         h[co & near, 1] = self.side[co & near]
         h[co & (self.since_swing < 1), 3] = 0
+        # user clone (the user's real games 2026-12-04, realcompare): grounded, sprint hit on ~72% of hits
+        # (w-tap), strafe ~60% of the time near, direction change ~0.7/s, rarely backs off, crit ~24%
+        us = f["user"]
+        if us.any():
+            r = self.rng.random(n)
+            h[us, 0], h[us, 2], h[us, 3], h[us, 4] = 2, 0, 1, 2
+            if self._uside is None:
+                self._uside = self.rng.choice([0, 2], n); self._utimer = self.rng.integers(20, 50, n)
+                self._ustrafe = self.rng.random(n) < 0.6
+            self._utimer -= 1
+            fl = self._utimer <= 0
+            self._uside[fl] = 2 - self._uside[fl]
+            self._ustrafe[fl] = self.rng.random(fl.sum()) < 0.6
+            self._utimer[fl] = self.rng.integers(20, 50, fl.sum())
+            m = us & near & self._ustrafe
+            h[m, 1] = self._uside[m]
+            h[us & (self.since_swing < 1) & (r < 0.75), 3] = 0          # w-tap
+            h[us & (self.since_hit < 2) & (r < 0.06), 0] = 0            # rare back-off
+            cr = us & near & (o[:, I["my_cd"]] > 0.8) & (r < 0.012)     # occasional crit jump
+            h[cr, 2], h[cr, 3] = 1, 0
         h[:, 2] |= o[:, I["terrain17"]] * 2 > 0.4
         return h
 
