@@ -63,13 +63,17 @@ STYLE_MATCH = os.environ.get("STYLE_MATCH", "0") == "1"
 # jump / back / strafe = share of combat ticks with the key held, swap = strafe direction changes per combat tick
 # (0.05 = 1/s), sprint = share of landed hits that are sprint hits (w-tap / sprint reset)
 STYLE_NAMES = ["jump", "back", "strafe", "swap", "sprint"]
-STYLE_TGT = np.array([float(x) for x in os.environ.get("STYLE_TARGETS", "0.28,0.20,0.57,0.075,0.65").split(",")])
+STYLE_TGT = np.array([float(x) for x in os.environ.get("STYLE_TARGETS", "0.18,0.11,0.70,0.075,0.75").split(",")])
 # human bands (same as humanlike.py): no pressure inside the band, the multiplier decays to 0 there.
 # A single target made the rates oscillate around it (strafe 22% -> 73% -> 58% -> 89%).
 # real-player strategy (good 1.9+ sword players): press forward after hits (back 10-30 %), w-tap most hits
 # (sprint hits 50-85 %), switch strafe direction 1-2x per second, jump only for crits / jump resets
-STYLE_LO = np.array([0.15, 0.10, 0.40, 0.05, 0.50])
-STYLE_HI = np.array([0.40, 0.30, 0.75, 0.11, 0.85])
+# 2026-12-04: tightened to the user's REAL games (realcompare.py, 29 rounds, the user won all of them): the user
+# stays grounded and w-taps (sprint hits 72 %, crits 24 %, strafe 60 %, walking back 6 %); the bot jumped for crits
+# (crits 47 %, airborne 80 %) and got comboed. Key-hold rates map to the measured ones via the bot's own real
+# games (back key 30 % -> 13 % measured, strafe key 49 % -> 39 %), hence back <= 18 %, strafe >= 55 %.
+STYLE_LO = np.array([0.08, 0.04, 0.55, 0.05, 0.60])
+STYLE_HI = np.array([0.28, 0.18, 0.85, 0.11, 0.90])
 STYLE_LR = 0.001
 STYLE_MAX = np.array([0.01, 0.01, 0.01, 0.05, 0.03])  # swap / sprint are rare events: larger bonus per event
 
