@@ -62,9 +62,9 @@ pre{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-r
     <div class="fg"><b id="f-elo">–</b><span>Elo liigas</span></div>
   </div>
   <div class="fig" id="chart"><svg></svg></div>
-  <p class="note">Keskmine võidumäär testvastaste vastu, ping 30–200 ms. Kriipsjoon = jätkutreeningu algus. Alates "Tugevad vastased" osast on testis ka täiusliku aimiga aimbotid, seepärast on number madalam.</p>
+  <p class="note">Keskmine võidumäär treeningvastaste vastu (inimlikud botid + aimbotid 60/80%), ping 30–200 ms. Kriipsjoon = jätkutreeningu algus. Langus ~2600M juures = inimlikkuse treeningu algus (bot pidi uue, inimliku stiiliga uuesti võitma õppima).</p>
   <div class="fg" style="margin-top:14px"><h3 style="margin:0 0 6px">Kuidas praegu treenib</h3>
-  <p style="margin:0">Liiga nagu AlphaStaril: ~50% mängudest <b>iseenda vanemate versioonide</b> vastu, ~12% <b>exploiteri</b> vastu (eraldi bot samade inimlike piirangutega, kes otsib põhiboti nõrkusi ja alustab iga 2 h tagant uuesti), ülejäänud inimlike botide ja ebatäpsete aimbotide (60/80%) vastu. Vastaseid valitakse selle järgi, kes õpetab kõige rohkem. Täiusliku aimiga aimbotid on ainult testis. (Proovisin ka ilma aimbotideta: inimlike vastu jäi samaks, aga kiirete agressiivsete vastaste vastu läks halvemaks, nii et 60/80% tulid tagasi.)</p>
+  <p style="margin:0">Liiga nagu AlphaStaril: ~50% mängudest <strong>iseenda vanemate versioonide</strong> vastu, ~10% <strong>exploiteri</strong> vastu (eraldi bot samade inimlike piirangutega, kes otsib põhiboti nõrkusi ja alustab iga 2 h tagant uuesti), ülejäänud 7 inimliku boti (vähemalt pool) ja ebatäpsete aimbotide (60/80%) vastu. Vastaseid valitakse selle järgi, kes õpetab kõige rohkem; peaaegu lootusetud vastased saavad vähem mänge. Füüsika on vanilla Minecrafti järgi. <strong>Inimlikkuse treening:</strong> hüpe, tagasi liikumine, strafe, strafe vahetus ja sprindilöögid peavad jääma päris mängija vahemikku, muidu saab bot karistuse.</p>
   <p id="xline" class="note" style="margin:8px 0 0"></p></div>
 </div></section>
 
@@ -84,13 +84,13 @@ pre{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-r
     <h2>Vastased</h2>
     <div id="styles"></div>
     <h2 style="margin-top:28px">Lõpptulemused</h2>
-    <pre id="final">Ilmuvad, kui treening on lõppenud ja parim mudel valitud.</pre>
+    <pre id="final" style="font-size:11px">Ilmuvad, kui treening on lõppenud ja parim mudel valitud.</pre>
   </div>
   <div>
     <h2>Plussid ja miinused</h2>
     <div class="pc">
       <div class="pro"><h3>Plussid</h3><ul>
-        <li>Mängib nagu inimene: reaktsioon 150–250 ms, sujuv hiir, ping 30–200 ms, mõnikord lööb mööda.</li>
+        <li>Mängib nagu inimene: reaktsioon ~150 ms, sujuv hiir, ping 30–200 ms, mõnikord lööb mööda; käitumine (hüpe, strafe, w-tap, taganemine) päris mängija vahemikus.</li>
         <li>Kasutab kõiki mõõga-PvP tehnikaid: strafe, w-tap, s-tap, sprindilöök, crit, jump reset.</li>
         <li>Raskus kohandub sinu järgi (0–100), et võidaksite umbes pooleks; number näitab ka sinu arengut.</li>
         <li>Treener näitab pärast igat raundi sinu 3 suurimat nõrkust ja annab harjutuse, mida treenida.</li>
@@ -98,8 +98,8 @@ pre{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-r
         <li>Kiire treening ka ilma GPU-ta (~50 000 sammu/s); kõik varundatakse GitHubi.</li>
       </ul></div>
       <div class="con"><h3>Miinused</h3><ul>
-        <li>Treenitud simulaatoris, mitte päris Minecraftis; füüsika ja ping erinevad veidi.</li>
-        <li>Päris serveris pole veel testitud, ainult testserveris (flying-squid 1.18.2).</li>
+        <li>Treenitud simulaatoris (vanilla füüsika järgi parandatud), mitte päris Minecraftis.</li>
+        <li>Päris Minecraftis (1.21.11, päris klient) on testitud vähe; simulaatori ja päris mängu erinevusi võib veel olla.</li>
         <li>Vastased on botid, mitte inimesed: kõrge võidumäär siin ei tähenda, et ta võidab sind.</li>
         <li>Ainult teemantmõõk ja -soomus: ei kasuta kilpi, vibu, pearle, potione ega ehita.</li>
         <li>Treeneri mõõdikud on hinnangulised (boti vaatest, ~1 pingi võrra vanad).</li>
@@ -194,7 +194,7 @@ function draw() {
   const x = s => m.l + s / xmax * (W - m.l - m.r), y = w => m.t + (1 - (w - ymin) / (1 - ymin)) * (H - m.t - m.b);
   let g = "";
   for (let v = ymin; v <= 1.0001; v += 0.1) g += `<line x1="${m.l}" x2="${W-m.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${m.l-8}" y="${y(v)+4}" text-anchor="end">${Math.round(v*100)}%</text>`;
-  const step = xmax > 250 ? 100 : 50, every = W < 520 ? 2 : 1;
+  const step = [50, 100, 250, 500, 1000].find(v => xmax / v <= (W < 520 ? 5 : 10)) || 1000, every = 1;
   for (let s = 0, i = 0; s <= xmax; s += step, i++) if (i % every === 0) g += `<text x="${x(s)}" y="${H-8}" text-anchor="middle">${s}M</text>`;
   if (runs.length > 1) { const bx = x(runs[0].steps); g += `<line x1="${bx}" x2="${bx}" y1="${m.t}" y2="${H-m.b}" stroke="var(--mut)" stroke-dasharray="4 4"/>`; }
   const path = pts.map((p, i) => `${i ? "L" : "M"}${x(p.s).toFixed(1)},${y(p.w).toFixed(1)}`).join("");

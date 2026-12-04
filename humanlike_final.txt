@@ -18,7 +18,7 @@
   kombo pikkus           1.1 lööki     100/100
 INIMLIKKUS: 90/100
 
-Raskusastmed (võit kõigi testvastaste vastu / inimlikkus):
-kerge win 0.11 human 91 {'reaktsioon': '
-keskmine win 0.61 human 90 {'reaktsioon'
-raske win 0.62 human 88 {'reaktsioon': '
+Raskusastmed (võit k.a täiusliku aimiga aimbotid):
+  kerge     võit 11%   inimlikkus 91/100
+  keskmine  võit 61%   inimlikkus 90/100
+  raske     võit 62%   inimlikkus 88/100
