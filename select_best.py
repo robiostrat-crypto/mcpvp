@@ -20,7 +20,7 @@ best, best_score = None, -9
 for f in cands:
     ev = evaluate(Policy.load(f), episodes=args.episodes, seed=777)
     # sparring partner: human-like opponents count double, robotic aimbots once
-    wts = [1.0 if k.startswith("R") else 2.0 for k in ev]
+    wts = [1.0 if k.startswith("R") else 4.0 if k == "user" else 2.0 for k in ev]   # user clone = the real target
     margin = np.average([w - l for w, l in ev.values()], weights=wts)
     hl = 0.0
     if args.human_weight:
