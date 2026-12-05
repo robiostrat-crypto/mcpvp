@@ -1,1 +1,1 @@
-checkpoints_x/latest.pt 20261205_1455
+checkpoints_x/latest.pt 20261205_1505
