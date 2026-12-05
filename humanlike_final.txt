@@ -1,27 +1,27 @@
-  reaktsioon                171 ms     100/100
-  sihtimise viga             12.4°     100/100
-  pööramise kiirus          307°/s     100/100
-  sihtimise värin            2.0/s     100/100
-  kliki rütm (std)          353 ms     100/100
-  täpsus                       41%     100/100
-  klahvivahetused            6.4/s     100/100
+  reaktsioon                172 ms     100/100
+  sihtimise viga             12.3°     100/100
+  pööramise kiirus          308°/s     100/100
+  sihtimise värin            2.2/s     100/100
+  kliki rütm (std)          338 ms     100/100
+  täpsus                       43%     100/100
+  klahvivahetused            6.6/s     100/100
   reaktsiooni kõikumine     144 ms     100/100
-  hüpe võitluses               20%     100/100
-  tagasi (S)                   22%      87/100
+  hüpe võitluses               16%     100/100
+  tagasi (S)                   21%      91/100
   strafe                       78%     100/100
-  strafe vahetus            0.96/s      95/100
-  sprindilöök                  61%     100/100
-  kriitiline löök              26%     100/100
-  klikid sekundis            1.2/s      94/100
-  kauged löögid                 7%     100/100
+  strafe vahetus            1.23/s     100/100
+  sprindilöök                  58%      94/100
+  kriitiline löök              31%     100/100
+  klikid sekundis            1.2/s      93/100
+  kauged löögid                 6%     100/100
   seisab paigal                 2%     100/100
   kombo pikkus           1.1 lööki     100/100
 INIMLIKKUS: 99/100
 (vs agressiivne + strafe-mängija)
 
 Raskusastmed (võit k.a täiusliku aimiga aimbotid):
-  kerge     võit 2%   inimlikkus 97/100
-  keskmine  võit 59%   inimlikkus 96/100
-  raske     võit 63%   inimlikkus 95/100
+  kerge     võit 3%   inimlikkus 96/100
+  keskmine  võit 61%   inimlikkus 96/100
+  raske     võit 64%   inimlikkus 96/100
 
-Sinu kloon (sim): võit 59% / kaotus 22% (eelmine mudel 55/25)
+Sinu kloon (sim): võit 59% / kaotus 24% (eelmine mudel 53/27)
