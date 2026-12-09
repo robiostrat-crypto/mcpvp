@@ -169,6 +169,7 @@ class PvPEnv:
         self.hp = np.zeros(shp, np.float32)
         self.ground = np.ones(shp, bool)
         self.sprint = np.zeros(shp, bool)
+        self.fell = np.zeros(shp, bool)          # vanilla fallDistance > 0: moved down since leaving the ground
         self.sprint_lock = np.zeros(shp, bool)   # after a sprint hit, sprint must be re-pressed (w-tap)
         self.sat = np.zeros(shp, np.float32)
         self.regen_t = np.zeros(shp, np.int32)
@@ -285,6 +286,7 @@ class PvPEnv:
         self.ground[idx] = True
         self.sprint[idx] = False
         self.sprint_lock[idx] = False
+        self.fell[idx] = False
         self.sat[idx] = r.uniform(0, 10, (k, 2)) if self.randomize else 5.0
         self.regen_t[idx] = 0
         self.since_atk[idx] = SWORD_COOLDOWN
@@ -383,10 +385,12 @@ class PvPEnv:
         # stepping up small ledges while grounded
         step_up = self.ground & (floor > self.pos[..., 1]) & (floor <= self.pos[..., 1] + STEP_HEIGHT)
         self.pos[..., 1] = np.where(step_up, floor, self.pos[..., 1])
+        y0 = self.pos[..., 1].copy()
         self.pos[..., 1] += self.vel[..., 1]
         landed = self.pos[..., 1] <= floor
         self.pos[..., 1] = np.maximum(self.pos[..., 1], floor)
         self.ground = landed
+        self.fell = ~landed & (self.fell | (self.pos[..., 1] < y0))
         fr = np.where(g0, GROUND_FRICTION, AIR_FRICTION)
         self.vel[..., 0] *= fr
         self.vel[..., 2] *= fr
@@ -453,7 +457,10 @@ class PvPEnv:
         e = self.ar[valid]
         self.aq_valid[slot[valid], e, a] = True
         self.aq_charge[slot[valid], e, a] = charge[valid]
-        crit = (charge > 0.9) & ~self.ground[:, a] & (self.vel[:, a, 1] < 0) & ~self.sprint[:, a]
+        # vanilla: cooldown > 0.9, fallDistance > 0, not on ground, not sprinting. fallDistance > 0 means the player
+        # has moved DOWN at least once since leaving the ground: on the apex tick vy < 0 but nothing has fallen yet.
+        # games.jsonl: all 85 crits of the bot matched this; vy < 0 alone would have given 28 false crits.
+        crit = (charge > 0.9) & ~self.ground[:, a] & self.fell[:, a] & ~self.sprint[:, a]
         self.aq_crit[slot[valid], e, a] = crit[valid]
         self.aq_sprint[slot[valid], e, a] = (self.sprint[:, a] & (charge > 0.9))[valid]
 
