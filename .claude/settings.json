@@ -1,0 +1,28 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|clear|compact",
+        "hooks": [
+          { "type": "command", "command": "cat \"$CLAUDE_PROJECT_DIR/.claude/token-saver/rules.md\"" }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Read",
+        "hooks": [
+          { "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/token-saver/guard_read.py\" 2>/dev/null || python \"$CLAUDE_PROJECT_DIR/.claude/token-saver/guard_read.py\"", "timeout": 10 }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          { "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/token-saver/trim_bash_output.py\" 2>/dev/null || python \"$CLAUDE_PROJECT_DIR/.claude/token-saver/trim_bash_output.py\"", "timeout": 15 }
+        ]
+      }
+    ]
+  }
+}
