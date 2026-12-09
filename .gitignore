@@ -23,3 +23,5 @@ checkpoints*/sel_*/
 checkpoints*/style_lambda.json
 /bot_stats.json
 checkpoints*/sel*.pt
+realserver/server/
+realserver/*.jsonl
