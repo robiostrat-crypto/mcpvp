@@ -50,13 +50,14 @@
 - 2026-12-07 pilv: **treening peatatud kasutaja soovil.** Põhimudel endiselt s12051635_upd_03970. Kandidaadid s12070236_upd_03600 / upd_04050 olid ~0.02 paremad (müra piires), suurem võrdlus (select10c.log) pooleli. Jätkamiseks: `/home/user/train_long.sh` (pilves).
 - 2026-12-09 pilv: **env.py tagasilöök = vanilla 1.21**: server arvutab paketi ohvri VIIMASE LIIKUMISDELTA (serveri vaade, ping/2 hiljem) põhjal, mitte kliendi praeguse kiiruse järgi; takeKnockback kaks korda (0.4 eemale, sprindil +0.5 vaatesuunas), vertikaal min(0.4, vy/2+s) ainult kui server peab ohvrit maas olevaks; klient ASENDAB kiiruse. games.jsonl kontroll (554 lööki): vertikaalkiiruse viga 0.074 → 0.003; horisontaal: päris sprindilöök ~0.63, tavaline ~0.33, sim nüüd 0.61 / 0.29. Õhutakistus ja hõõrdumine olid juba vanilla (0.91 / 0.546, 0.98). Treeningut ei käivitatud. Järgmine: punkt 2.
 - 2026-12-09 pilv: **punkt 2** games.jsonl põhjal: laadimine (since+0.5)/12.5 klapib täpselt (vahe 9/10/11 tikki → 1.14/1.36/1.6 kahju); mööda löök nullib ka serveri laadimise (21 vs 8) – sim juba nii; sprint ei tule pärast sprindilööki tagasi, kui W+sprint all hoida (18/18), W lahtilaskmine taastab – sim sprint_lock juba nii; i-frames: vähim kahjuvahe 10 tikki – sim juba nii. **Muudetud: kriitiline löök** nõuab nüüd fallDistance>0 (`self.fell`: pärast maast lahkumist vähemalt korra allapoole liigutud), mitte vy<0 – boti 85/85 crit'i klapivad, vana tingimus andnuks tipu tikil 28 vale crit'i. Treeningut ei käivitatud. Järgmine: punkt 3.
+- 2026-12-09 pilv: **punkt 3** games.jsonl põhjal (~10 000 tikki ilma tagasilöögita): kiirendus maas/õhus, sprint, hüpe 0.42, sprindihüppe +0.2, gravitatsioon/õhutakistus, hõõrdumine klappisid juba täpselt. **Parandatud: diagonaalliikumine** – klient korrutab sisendi 0.98-ga ja SIIS normaliseerib pikkusele ≤1, nii et W+A/D annab 0.0707 telje kohta (sim andis 0.0693, ~2% aeglasem). Nüüd kõigi kategooriate mediaanviga 0. Treeningut ei käivitatud. Järgmine: punkt 4 (Paper server + 2 mineflayer botti) või kohe punkt 5.
 
 ## JÄRGMINE ÜLESANNE (uues vestluses, säästa tokeneid)
 Eesmärk: HT1-taseme bot. Treening on peatatud. Põhimudel s12051635_upd_03970; kandidaat `checkpoints_h3/sel10c_best.pt` (upd_04050, +0.03 skoor, vahetus ootab kasutaja OK-d).
 Samm 1 = täpne füüsika (sim-to-real), väikeste tükkidena:
 1. ✅ TEHTUD (2026-12-09): `env.py` vanilla 1.21 tagasilöök, kontrollitud games.jsonl-iga (vt logi).
 2. ✅ TEHTUD (2026-12-09): rünnak/kriitiline löök/sprindi reset/i-frames kontrollitud games.jsonl-iga (vt logi).
-3. `env.py`: liikumine (LivingEntity.travel: kiirendus, sprint/strafe kiirused, hüppe kõrgus/kiirus).
+3. ✅ TEHTUD (2026-12-09): liikumine kontrollitud games.jsonl-iga (vt logi).
 4. Kontroll päris serveriga: Paper 1.21 pilves + 2 mineflayer botti, logi tikkide kaupa, võrdle simiga.
 5. Alles siis treening uuesti (`/home/user/train_long.sh`), siis select_best.
 Samm 2 hiljem: HT1 mängijate salvestised → käitumise kloonimine → kloonivastane liigasse.

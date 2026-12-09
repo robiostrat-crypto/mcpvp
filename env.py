@@ -358,11 +358,13 @@ class PvPEnv:
         # grounded player takes knockback use ground friction 0.546, the landing tick uses air friction 0.91)
         self.vel[..., [0, 2]] = np.where(np.abs(self.vel[..., [0, 2]]) < 0.003, 0, self.vel[..., [0, 2]])
         g0 = self.ground.copy()
-        # movement input in world frame; the client normalizes WASD and scales it by 0.98
+        # movement input in world frame: the client scales WASD by 0.98, THEN normalizes to length <= 1, so one key
+        # gives 0.98 but a diagonal gives exactly 1 (0.7071 per axis). Checked against games.jsonl: diagonal
+        # acceleration is 0.1/sqrt(2) per axis on the ground (0.026/sqrt(2) sprinting in the air), not 0.098/sqrt(2).
         s, c = np.sin(self.yaw), np.cos(self.yaw)
         ix = fwd * -s + strafe * c
         iz = fwd * -c + strafe * -s
-        norm = np.maximum(np.sqrt(ix ** 2 + iz ** 2), 1.0) / 0.98
+        norm = np.maximum(0.98 * np.sqrt(ix ** 2 + iz ** 2), 1.0) / 0.98
         accel = np.where(g0, GROUND_ACCEL, AIR_ACCEL) * np.where(self.sprint, SPRINT_MULT, 1.0)
         self.vel[..., 0] += ix / norm * accel
         self.vel[..., 2] += iz / norm * accel
