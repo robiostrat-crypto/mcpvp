@@ -189,7 +189,7 @@ class PvPEnv:
         self.aq_crit = np.zeros((HIST, n, 2), bool)
         self.aq_sprint = np.zeros((HIST, n, 2), bool)
         self.kbq_flag = np.zeros((HIST, n, 2), bool)      # pending knockback per victim
-        self.kbq = np.zeros((HIST, n, 2, 4), np.float32)  # kx, kz, vertical strength, own-velocity factor
+        self.kbq = np.zeros((HIST, n, 2, 3), np.float32)  # velocity (x, y, z) the packet sets
         self.act_delay = np.zeros(shp, np.int64)
         self.hp_known = np.ones(n, np.float32)
         self.kb_mult = np.ones(n, np.float32)
@@ -497,31 +497,37 @@ class PvPEnv:
         sprint_kb &= fresh
         log["sprint"] |= sprint_kb
         sa, ca = np.sin(self.yaw[:, a]), np.cos(self.yaw[:, a])
-        # Vanilla order: damage() applies the base knockback (v = v/2 + 0.4 dir), THEN PlayerEntity.attack calls
-        # takeKnockback(0.5) for a sprint hit, which halves the velocity again: v/4 + 0.2 dir + 0.5 facing.
-        half = np.where(sprint_kb, 0.5, 1.0)
-        kx = d[:, 0] / dh * KB_BASE * k * half + np.where(sprint_kb, -sa * KB_SPRINT * k, 0)
-        kz = d[:, 2] / dh * KB_BASE * k * half + np.where(sprint_kb, -ca * KB_SPRINT * k, 0)
-        vmul = np.where(sprint_kb, 0.25, 0.5)
+        # Vanilla 1.21 LivingEntity.takeKnockback(s, dir): v = (v.x/2, onGround ? min(0.4, v.y/2 + s) : v.y, v.z/2)
+        # + s * dir. damage() calls it with s=0.4 away from the attacker, then PlayerEntity.attack calls it again
+        # with s=0.5 along the attacker's facing for a sprint hit (cooldown > 0.9).
+        # v and onGround are the SERVER's view of b: the last movement b's client sent (position delta of the
+        # tick that reached the server, i.e. the velocity before friction), not b's current client velocity.
+        # Checked against games.jsonl: the vertical speed right after a hit matches this to ~0.003 (using the
+        # client velocity it was off by ~0.07), the horizontal size matches vanilla (sprint ~0.63, normal ~0.33).
+        srv = (self.ptr - self.up[:, b]) % HIST
+        v = self.h_pos[srv, self.ar, b] - self.h_pos[(srv - 1) % HIST, self.ar, b]
+        g = self.h_misc[srv, self.ar, b, 2] > 0.5
+
+        def take_kb(v, s, dx, dz):
+            vy = np.where(g, np.minimum(0.4, v[:, 1] / 2 + s), v[:, 1])
+            return np.stack([v[:, 0] / 2 + s * dx, vy, v[:, 2] / 2 + s * dz], 1)
+
+        v = take_kb(v, KB_BASE * k, d[:, 0] / dh, d[:, 2] / dh)
+        v = np.where(sprint_kb[:, None], take_kb(v, KB_SPRINT * k, -sa, -ca), v)
         kslot = (self.tick + self.down[:, b]) % HIST
         e = self.ar[fresh]
         self.kbq_flag[kslot[fresh], e, b] = True
-        self.kbq[kslot[fresh], e, b] = np.stack([kx, kz, np.full_like(kx, 0.4) * k, vmul], 1)[fresh]
+        self.kbq[kslot[fresh], e, b] = v[fresh]
         self.vel[:, a, 0] *= np.where(sprint_kb, 0.6, 1.0)
         self.vel[:, a, 2] *= np.where(sprint_kb, 0.6, 1.0)
         self.sprint[:, a] &= ~sprint_kb
         self.sprint_lock[:, a] |= sprint_kb
 
     def _apply_knockback(self):
-        """Knockback velocity packets arriving at each client this tick."""
+        """Knockback velocity packets arriving at each client this tick: the client's velocity is replaced."""
         slot = self.tick % HIST
         f = self.kbq_flag[slot]
         if not f.any():
             return
-        kb = self.kbq[slot]
-        v = self.vel
-        nvy = np.where(self.ground, np.minimum(0.4, v[..., 1] / 2 + kb[..., 2]), v[..., 1])
-        self.vel[..., 0] = np.where(f, v[..., 0] * kb[..., 3] + kb[..., 0], v[..., 0])
-        self.vel[..., 2] = np.where(f, v[..., 2] * kb[..., 3] + kb[..., 1], v[..., 2])
-        self.vel[..., 1] = np.where(f, nvy, v[..., 1])
+        self.vel[...] = np.where(f[..., None], self.kbq[slot], self.vel)
         self.kbq_flag[slot] = False

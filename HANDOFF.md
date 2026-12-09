@@ -48,11 +48,12 @@
 - 2026-12-04 pilv: select_best (kloon kaalub 4x): uus `model/pvp_bot_human.pt` = s12041834 viimane (inimlikkus 99/100, kloon 59/22 vs vana 55/25, inimbotid 88–98%; kombo-vastane 95→73%). Vana: `model/old/pvp_bot_human_pre_clone.pt`. Veebimäng uuendatud. **Arvutis: `git pull`, mängi paar roundi, pushi games.jsonl.**
 - 2026-12-05 pilv: uus `model/pvp_bot_human.pt` = s12051635_upd_03970 (select_best skoor 1.392 vs vana 1.331; sinu kloon sim-is 59/24 vs 53/27; inimlikkus 99). Vana: `model/old/pvp_bot_human_pre_sel7.pt`. Veebimäng uuendatud. **Arvutis: `git pull`, mängi mõni round, pushi `games.jsonl`.** Treening jätkub 2h osadena.
 - 2026-12-07 pilv: **treening peatatud kasutaja soovil.** Põhimudel endiselt s12051635_upd_03970. Kandidaadid s12070236_upd_03600 / upd_04050 olid ~0.02 paremad (müra piires), suurem võrdlus (select10c.log) pooleli. Jätkamiseks: `/home/user/train_long.sh` (pilves).
+- 2026-12-09 pilv: **env.py tagasilöök = vanilla 1.21**: server arvutab paketi ohvri VIIMASE LIIKUMISDELTA (serveri vaade, ping/2 hiljem) põhjal, mitte kliendi praeguse kiiruse järgi; takeKnockback kaks korda (0.4 eemale, sprindil +0.5 vaatesuunas), vertikaal min(0.4, vy/2+s) ainult kui server peab ohvrit maas olevaks; klient ASENDAB kiiruse. games.jsonl kontroll (554 lööki): vertikaalkiiruse viga 0.074 → 0.003; horisontaal: päris sprindilöök ~0.63, tavaline ~0.33, sim nüüd 0.61 / 0.29. Õhutakistus ja hõõrdumine olid juba vanilla (0.91 / 0.546, 0.98). Treeningut ei käivitatud. Järgmine: punkt 2.
 
 ## JÄRGMINE ÜLESANNE (uues vestluses, säästa tokeneid)
 Eesmärk: HT1-taseme bot. Treening on peatatud. Põhimudel s12051635_upd_03970; kandidaat `checkpoints_h3/sel10c_best.pt` (upd_04050, +0.03 skoor, vahetus ootab kasutaja OK-d).
 Samm 1 = täpne füüsika (sim-to-real), väikeste tükkidena:
-1. `env.py`: vanilla 1.21 tagasilöök (LivingEntity.knockback + sprint-bonus 0.5, õhutakistus, maapinna hõõrdumine). Päris mängus kb 0.55 vs bot 0.23.
+1. ✅ TEHTUD (2026-12-09): `env.py` vanilla 1.21 tagasilöök, kontrollitud games.jsonl-iga (vt logi).
 2. `env.py`: rünnaku laadimine (attack strength), sprindilöögi reset, kriitilise löögi tingimused (kukkumine, mitte sprint), i-frames 10 tikki.
 3. `env.py`: liikumine (LivingEntity.travel: kiirendus, sprint/strafe kiirused, hüppe kõrgus/kiirus).
 4. Kontroll päris serveriga: Paper 1.21 pilves + 2 mineflayer botti, logi tikkide kaupa, võrdle simiga.
