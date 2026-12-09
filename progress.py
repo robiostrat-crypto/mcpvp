@@ -3,7 +3,8 @@ import json, re, os, time, glob
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 RUNS = [("Põhitreening", "train_human.log", 0.0), ("Jätkutreening", "train_h2.log", None)] + \
-    [(f"Tugevad vastased {i + 1}", os.path.basename(p), None) for i, p in enumerate(sorted(glob.glob(os.path.join(HERE, "train_h3_*.log"))))]
+    [(f"Tugevad vastased {i + 1}", os.path.basename(p), None) for i, p in enumerate(sorted(glob.glob(os.path.join(HERE, "train_h3_*.log"))))] + \
+    [("Uus füüsika (punkt 5)", "checkpoints_p5.log", None)]
 
 style_last = {}
 TEST_ONLY = {"Raggro", "Rstrafer", "Rjumper", "PROhuman"}
