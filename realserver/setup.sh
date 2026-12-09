@@ -6,8 +6,7 @@ VER="${1:-1.21.11}"
 DIR="$(cd "$(dirname "$0")" && pwd)/server"
 mkdir -p "$DIR"; cd "$DIR"
 if [ ! -f server.jar ]; then
-  MANIFEST=$(curl -fsS https://piston-meta.mojang.com/mc/game/version_manifest_v2.json)
-  VURL=$(python3 -c "import json,sys;d=json.loads(sys.argv[1]);print([v['url'] for v in d['versions'] if v['id']==sys.argv[2]][0])" "$MANIFEST" "$VER")
+  VURL=$(curl -fsS https://piston-meta.mojang.com/mc/game/version_manifest_v2.json | python3 -c "import json,sys;d=json.load(sys.stdin);print([v['url'] for v in d['versions'] if v['id']==sys.argv[1]][0])" "$VER")
   JURL=$(curl -fsS "$VURL" | python3 -c "import json,sys;print(json.load(sys.stdin)['downloads']['server']['url'])")
   curl -fsS -o server.jar "$JURL"
 fi

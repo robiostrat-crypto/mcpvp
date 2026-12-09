@@ -509,12 +509,15 @@ class PvPEnv:
         # Vanilla 1.21 LivingEntity.takeKnockback(s, dir): v = (v.x/2, onGround ? min(0.4, v.y/2 + s) : v.y, v.z/2)
         # + s * dir. damage() calls it with s=0.4 away from the attacker, then PlayerEntity.attack calls it again
         # with s=0.5 along the attacker's facing for a sprint hit (cooldown > 0.9).
-        # v and onGround are the SERVER's view of b: the last movement b's client sent (position delta of the
-        # tick that reached the server, i.e. the velocity before friction), not b's current client velocity.
-        # Checked against games.jsonl: the vertical speed right after a hit matches this to ~0.003 (using the
-        # client velocity it was off by ~0.07), the horizontal size matches vanilla (sprint ~0.63, normal ~0.33).
+        # v and onGround are the SERVER's view of b. Vertical: the last movement b's client sent (position delta
+        # of the tick that reached the server); checked against games.jsonl to ~0.003.
+        # Horizontal: 0. The server never copies a player's walking into its velocity, and the previous knockback
+        # has decayed by the next fresh hit (>= 10 ticks). Checked on a vanilla 1.21.11 server (realserver/,
+        # 2026-12-09): ~300 hits, walking/sprinting/strafing victims all got exactly 0.4 (0.7 sprint) away.
         srv = (self.ptr - self.up[:, b]) % HIST
         v = self.h_pos[srv, self.ar, b] - self.h_pos[(srv - 1) % HIST, self.ar, b]
+        v[:, 0] = 0.0
+        v[:, 2] = 0.0
         g = self.h_misc[srv, self.ar, b, 2] > 0.5
 
         def take_kb(v, s, dx, dz):

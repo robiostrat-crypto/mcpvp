@@ -3,8 +3,8 @@
   python realserver/compare.py realserver/duel.jsonl
 
 For every hit of SimA on SimB it checks against the SERVER's answer:
-  - knockback: the entity_velocity packet B got vs env.py's takeKnockback on B's last movement as the server saw it
-    (last position delta B sent + its onGround flag), base 0.4 away from A, +0.5 along A's facing on a sprint hit;
+  - knockback: the entity_velocity packet B got vs env.py's takeKnockback on B's server velocity (horizontal 0,
+    vertical = last position delta B sent, + its onGround flag), base 0.4 away from A, +0.5 along A's facing on a sprint hit;
   - damage: B's health drop vs SWORD_DMG * (0.2 + 0.8 c^2) * (1.5 if crit), armor applied, i-frames;
   - crit: the server's crit particles vs env.py's rule (charge > 0.9, in the air, fell, not sprinting).
 Mineflayer's own movement physics is NOT vanilla, so movement is not compared here (games.jsonl covers it).
@@ -51,17 +51,29 @@ def main(path):
             atk = r["atk"]
             n_hits += 1
             charge = min((atk["charge_ticks"] + 0.5) / SWORD_COOLDOWN, 1.0)
-            crit_sim = charge > 0.9 and not atk["g"] and atk["fell"] and not atk["sprint"]
+            # the client attacks before it moves in a tick (env.py: _click before movement), so the server judges
+            # the crit on the previous tick's movement; duel.js logs A after this tick's move -> use the record before
+            pa = recs[i - 1]["A"] if i else r["A"]
+            crit_sim = charge > 0.9 and not pa["g"] and pa["fell"] and not atk["sprint"]
             # events that followed this hit (until the next hit, max 6 ticks)
             end = hit_idx[j + 1] if j + 1 < len(hit_idx) else len(recs)
             win = recs[i:min(end, i + 6)]
             evB = [e for w in win for e in w["evB"]]
             evA = [e for w in win for e in w["evA"]]
-            kbs = [e for e in evB if e["type"] == "kb"]
-            hps = [e["hp"] for e in evB if e["type"] == "hp"]
+            # only knockback that came with damage (players pushing each other also send velocity packets)
+            kbs, hit_seen = [], False
+            for w in win:
+                hit_seen |= any(e["type"] == "dmg_event" for e in w["evB"])
+                kbs += [e for e in w["evB"] if e["type"] == "kb" and hit_seen]
             crit_real = any(e["type"] == "crit_fx" for e in evA + evB)
-            hp_before = r["B"]["hp"]
-            dmg_real = hp_before - min(hps) if hps else 0.0
+            # health drop of the hit (first drop; a hit inside i-frames lowers health without a damage event)
+            hp_before, dmg_real = r["B"]["hp"], 0.0
+            for e in evB:
+                if e["type"] == "hp":
+                    if e["hp"] < hp_before - 1e-3:
+                        dmg_real = hp_before - e["hp"]
+                        break
+                    hp_before = e["hp"]
             # sim damage with i-frames (hurt 10 ticks after a fresh hit)
             dmg = SWORD_DMG * (0.2 + 0.8 * charge ** 2) * (1.5 if crit_sim else 1.0)
             invul = r["tick"] < hurt_until
@@ -83,7 +95,8 @@ def main(path):
                 d = b - a
                 dh = math.hypot(d[0], d[2]) + 1e-6
                 yaw = r["A"]["yaw"]
-                v = take_kb(np.array(k["srv_d"]), KB_BASE, d[0] / dh, d[2] / dh, k["srv_g"])
+                # env.py: horizontal server velocity 0, vertical = last movement the client sent
+                v = take_kb(np.array([0.0, k["srv_d"][1], 0.0]), KB_BASE, d[0] / dh, d[2] / dh, k["srv_g"])
                 if atk["sprint"] and charge > 0.9:
                     v = take_kb(v, KB_SPRINT, -math.sin(yaw), -math.cos(yaw), k["srv_g"])
                 rows["kb"].append((tag, np.array(k["v"]), v, T["b_mode"]))

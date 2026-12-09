@@ -125,16 +125,21 @@ async function main () {
   for (const c of ['gamerule doMobSpawning false', 'gamerule doDaylightCycle false', 'time set day', 'gamerule naturalRegeneration true',
     'gamerule doImmediateRespawn true', 'gamerule keepInventory true', 'kill @e[type=!player]'])
     await rcon(c)
-  for (const n of ['SimA', 'SimB']) {
-    for (const [slot, item] of [['armor.head', 'diamond_helmet'], ['armor.chest', 'diamond_chestplate'], ['armor.legs', 'diamond_leggings'],
-      ['armor.feet', 'diamond_boots'], ['hotbar.0', 'diamond_sword']]) await rcon(`item replace entity ${n} ${slot} with ${item}`)
+  // fresh gear: armor wears out (~1 durability per piece per hit) and would break after a few hundred hits
+  const gear = async () => {
+    for (const n of ['SimA', 'SimB']) {
+      for (const [slot, item] of [['armor.head', 'diamond_helmet'], ['armor.chest', 'diamond_chestplate'], ['armor.legs', 'diamond_leggings'],
+        ['armor.feet', 'diamond_boots'], ['hotbar.0', 'diamond_sword']]) await rcon(`item replace entity ${n} ${slot} with ${item}`)
+    }
   }
+  await gear()
   await sleep(500)
   for (const b of [A, B]) { const s = b.inventory.items().find(i => i.name.endsWith('_sword')); if (s) await b.equip(s, 'hand').catch(() => {}) }
   log('ready, versions', A.version, B.version)
 
   for (let i = 0; i < TRIALS; i++) {
     const T = newTrial(i)
+    if (i && i % 20 === 0) await gear()
     for (const b of [A, B]) { b.clearControlStates(); b.st.sprintCtl = false }
     const y = -60, z0 = (i % 20) * 40       // fresh ground every trial, far from the last one
     await rcon(`tp SimA 0.5 ${y} ${z0 + 0.5} 180 0`)
