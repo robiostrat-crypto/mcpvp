@@ -152,6 +152,7 @@ def main():
         sc_before = float(hz.since_click[0]) if hz is not None and hz.since_click is not None else None
         act = policy(obs)[0]
         msg_act = [int(x) for x in act[:6]] + ([float(act[6])] if len(act) > 6 else [])
+        policy_click = msg_act[4]
         if msg_act[4] == 1 and not can_hit(msg, msg_act):
             # the click would hit air (the brain decided on a ~150 ms old view and you moved): a player sees
             # the miss coming and holds the click, so keep the charge instead of wasting the cooldown
@@ -160,7 +161,7 @@ def main():
         proc.stdin.write(json.dumps(msg_act) + "\n")
         proc.stdin.flush()
         if logf:
-            logf.write(json.dumps({"state": msg, "action": msg_act}) + "\n")
+            logf.write(json.dumps({"state": msg, "action": msg_act, "policy_click": policy_click}) + "\n")
         ticks += 1
         if ticks % 200 == 0:
             print(f"[play] {ticks} ticks, {ticks/(time.time()-t0):.1f} ticks/s, "

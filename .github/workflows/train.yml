@@ -1,0 +1,85 @@
+# Training on GitHub's free runners (public repo): no PC and no Claude session needed.
+# Run: Actions -> "Treening" -> Run workflow. Live page: https://robiostrat-crypto.github.io/mcpvp/
+# Resumes from branch train-state (latest.pt) or, the first time, from model/pvp_bot_human.pt.
+# At the end select_best compares the checkpoints with model/pvp_bot_human.pt; the winner goes to
+# train-state as sel_best.pt (+ artifact). Replacing model/pvp_bot_human.pt stays a manual step.
+name: Treening
+on:
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: "Treeningu pikkus minutites (max ~300)"
+        default: "300"
+      fresh:
+        description: "Alusta model/pvp_bot_human.pt-st, mitte train-state'ist (true/false)"
+        default: "false"
+concurrency: { group: training, cancel-in-progress: false }
+permissions: { contents: write }
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Install
+        run: pip install -q numpy torch --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
+      - name: Restore state
+        run: |
+          git config user.name "training-bot"; git config user.email "actions@users.noreply.github.com"
+          mkdir -p checkpoints_gh/history
+          if [ "${{ inputs.fresh }}" != "true" ] && git fetch -q --depth=1 origin train-state 2>/dev/null; then
+            git show FETCH_HEAD:latest.pt > checkpoints_gh/resume.pt && echo "resume from train-state"
+          fi
+          [ -s checkpoints_gh/resume.pt ] || cp model/pvp_bot_human.pt checkpoints_gh/resume.pt
+          cp model/pvp_bot_human.pt checkpoints_gh/history/c_000000_main.pt
+      - name: Train (live page every 3 min)
+        run: |
+          timeout $(( ${{ inputs.minutes }} * 60 ))s python train.py --mode hybrid --human --resume checkpoints_gh/resume.pt \
+            --bc-steps 0 --envs 256 --steps 2e9 --lr 1.5e-4 --ent-coef 0.005 --ent-final 0.002 \
+            --out checkpoints_gh > checkpoints_gh.log 2>&1 &
+          TP=$!; last=""; i=0
+          push_live() {
+            python tools/live_progress.py "GitHub treening" || return 0
+            blob=$(git hash-object -w docs/progress.json)
+            tree=$(printf "100644 blob %s\tprogress.json\n" "$blob" | git mktree)
+            git push -q -f origin "$(echo "live progress" | git commit-tree "$tree"):refs/heads/live" || true
+          }
+          save_state() {   # resumable checkpoint, so a cancelled run is not lost
+            [ -f checkpoints_gh/latest.pt ] || return 0
+            b=$(git hash-object -w checkpoints_gh/latest.pt); l=$(git hash-object -w checkpoints_gh.log)
+            tree=$(printf "100644 blob %s\tlatest.pt\n100644 blob %s\ttrain.log\n" "$b" "$l" | git mktree)
+            git push -q -f origin "$(echo "training state" | git commit-tree "$tree"):refs/heads/train-state" || true
+          }
+          while kill -0 $TP 2>/dev/null; do
+            sleep 20
+            if [ -f checkpoints_gh/latest.pt ]; then
+              m=$(stat -c %Y checkpoints_gh/latest.pt)
+              if [ "$m" != "$last" ]; then sleep 2; cp checkpoints_gh/latest.pt checkpoints_gh/history/c_$(date +%H%M%S).pt; last=$m; fi
+            fi
+            i=$((i+1))
+            [ $((i % 9)) -eq 0 ] && push_live
+            [ $((i % 60)) -eq 0 ] && save_state
+          done
+          tail -3 checkpoints_gh.log
+          push_live; save_state
+      - name: select_best (vs current main model)
+        run: |
+          n=$(ls checkpoints_gh/history | wc -l); every=$(( n / 20 > 1 ? n / 20 : 1 ))
+          python select_best.py checkpoints_gh/history --every $every --out checkpoints_gh/sel_best.pt | tee select_gh.log
+          git fetch -q --depth=1 origin train-state
+          b=$(git hash-object -w checkpoints_gh/latest.pt); s=$(git hash-object -w checkpoints_gh/sel_best.pt)
+          l=$(git hash-object -w checkpoints_gh.log); r=$(git hash-object -w select_gh.log)
+          tree=$(printf "100644 blob %s\tlatest.pt\n100644 blob %s\tsel_best.pt\n100644 blob %s\ttrain.log\n100644 blob %s\tselect.log\n" "$b" "$s" "$l" "$r" | git mktree)
+          git push -q -f origin "$(echo "training state + select_best" | git commit-tree "$tree"):refs/heads/train-state"
+          echo "### select_best" >> $GITHUB_STEP_SUMMARY; grep -E "c_000000_main|BEST" select_gh.log >> $GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: training-${{ github.run_number }}
+          path: |
+            checkpoints_gh/sel_best.pt
+            checkpoints_gh/latest.pt
+            checkpoints_gh.log
+            select_gh.log
