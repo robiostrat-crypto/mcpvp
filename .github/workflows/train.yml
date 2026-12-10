@@ -34,9 +34,12 @@ jobs:
           fi
           [ -s checkpoints_gh/resume.pt ] || cp model/pvp_bot_human.pt checkpoints_gh/resume.pt
           cp model/pvp_bot_human.pt checkpoints_gh/history/c_000000_main.pt
+      - name: User clone from games.jsonl
+        run: python user_clone.py games.jsonl --out model/user_clone.pt
       - name: Train (live page every 3 min)
         run: |
-          export TORCH_THREADS=2   # 4 vCPU: 2 for the main agent, 2 for the exploiter
+          export TORCH_THREADS=2
+          export USER_NN=model/user_clone.pt   # the user clone opponent moves like your real games   # 4 vCPU: 2 for the main agent, 2 for the exploiter
           MIN=${{ inputs.minutes }}
           # exploiter (AlphaStar-style): learns only to beat the current main agent; restarts from the main
           # agent every 2 h; the main agent gets it as an extra opponent (train.py reloads changed files)

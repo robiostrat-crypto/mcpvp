@@ -55,6 +55,9 @@ PRO_IDS = []
 TRAIN_ROBO = os.environ.get("TRAIN_ROBO100", "0") == "1"
 HB_LEVEL = os.environ.get("HB_LEVEL", "raske")
 USER_SHARE = float(os.environ.get("USER_SHARE", "0.3"))
+# USER_NN=path: the user clone (h_user) moves like the real player (network trained on games.jsonl by
+# user_clone.py); aim and clicks stay human-like scripted (the network alone aims too badly: it lost 100%)
+USER_NN = os.environ.get("USER_NN", "")
 USER_LEVEL = os.environ.get("USER_LEVEL", "tipp")  # tested: "kiire" made the clone weaker (83% bot wins vs 50% at tipp)
 AGENT_LEVEL = os.environ.get("AGENT_LEVEL", "keskmine")  # humanizer level of the agent, its snapshots and the exploiter
 # style matching (constrained RL): in combat range (< 4 blocks) push the agent's key-hold rates to the rates of
@@ -207,6 +210,11 @@ class League:
         self.SNAP = len(self.bot_ids)
         self.hb = HumanBots(n, rng) if human else None
         self.p_bot = 1.0
+        self.user_nn = None
+        if human and USER_NN and os.path.exists(USER_NN):
+            from user_clone import UserClone
+            self.user_nn = UserClone(USER_NN)
+            print(f"user clone moves with {USER_NN}", flush=True)
 
     def add_snapshot(self, name, state):
         self.snaps[name] = copy.deepcopy(state)
@@ -308,6 +316,12 @@ class League:
             hb = self.hb.act(obs)  # full batch (stateful)
             m = ~is_snap & (self.opp < len(HB_IDS))
             a[m] = hb[m]
+            if self.user_nn is not None and "h_user" in self.bot_ids:
+                mu = ~is_snap & (self.opp == self.bot_ids.index("h_user"))
+                if mu.any():
+                    c = self.user_nn.env_action(obs[mu])
+                    a[mu, :4] = c[:, :4]
+                    a[mu, 3] = np.where(c[:, 0] == 2, c[:, 3], 0)
             for j, (st, sk) in enumerate(ROBO):
                 m = self.opp == len(HB_IDS) + j
                 if m.any():
