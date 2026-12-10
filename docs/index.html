@@ -65,6 +65,12 @@ pre{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-r
   <p class="note">Keskmine võidumäär treeningvastaste vastu (inimlikud botid + aimbotid 60/80%), ping 30–200 ms. Kriipsjoon = jätkutreeningu algus. Langus ~2600M juures = inimlikkuse treeningu algus (bot pidi uue, inimliku stiiliga uuesti võitma õppima).</p>
   <div class="fg" style="margin-top:14px"><h3 style="margin:0 0 6px">Kuidas praegu treenib</h3>
   <p style="margin:0">Liiga nagu AlphaStaril: ~50% mängudest <strong>iseenda vanemate versioonide</strong> vastu, ~10% <strong>exploiteri</strong> vastu (eraldi bot samade inimlike piirangutega, kes otsib põhiboti nõrkusi ja alustab iga 2 h tagant uuesti), ülejäänud 7 inimliku boti (vähemalt pool) ja ebatäpsete aimbotide (60/80%) vastu. Vastaseid valitakse selle järgi, kes õpetab kõige rohkem; peaaegu lootusetud vastased saavad vähem mänge. Füüsika on vanilla Minecrafti järgi. <strong>Inimlikkuse treening:</strong> hüpe, tagasi liikumine, strafe, strafe vahetus ja sprindilöögid peavad jääma päris mängija vahemikku, muidu saab bot karistuse.</p>
+  <div class="fg" style="margin-top:14px" id="tier-card"><h3 style="margin:0 0 6px">Hinnanguline MCTiers tase (sword)</h3>
+  <div style="display:flex;gap:18px;flex-wrap:wrap">
+    <div><b id="t-real" style="font:700 28px Inter,sans-serif">–</b><div class="note">päris Minecraftis praegu</div></div>
+    <div><b id="t-sim" style="font:700 28px Inter,sans-serif">–</b><div class="note">lagi: kui simulaator = päris mäng</div></div>
+  </div>
+  <p id="t-note" class="note" style="margin:8px 0 0"></p></div>
   <p id="xline" class="note" style="margin:8px 0 0"></p></div>
 </div></section>
 
@@ -179,6 +185,20 @@ function render() {
     })() +
     (cur.running ? `<p class="note">Treeningmängudes praegu: võit ${pct(cur.train_win)}, kaotus ${pct(cur.train_loss)}.</p>` : "");
   if (data.final) $("final").textContent = data.final;
+  // MCTiers estimate. Anchor: the owner is between HT4 and LT3; 1 tier step ~ 100 Elo (assumption).
+  // Real = owner vs bot in real Minecraft (games.jsonl); ceiling = bot vs the owner's clone in the simulator.
+  (() => {
+    const T = ["LT5","HT5","LT4","HT4","LT3","HT3","LT2","HT2","LT1","HT1"], ME = 3.5, STEP = 100;
+    const REAL = {bot: 0, me: 29, date: "2026-12-04"};   // update after new real games
+    const elo = p => 400 * Math.log10(p / (1 - p));
+    const tier = d => { const i = ME + d / STEP; return i < -0.5 ? "alla LT5" : T[Math.min(9, Math.round(i))]; };
+    const pr = (REAL.bot + 0.5) / (REAL.bot + REAL.me + 1);
+    $("t-real").textContent = tier(elo(pr));
+    const u = (cur.opponents || {}).user || ([...runs].reverse().find(r => r.opponents && r.opponents.user) || {opponents: {}}).opponents.user;
+    let simTxt = "";
+    if (u) { const p = Math.min(0.97, Math.max(0.03, u[0] / Math.max(u[0] + u[1], 1e-6))); $("t-sim").textContent = tier(elo(p)); simTxt = `Simulaatoris võidab bot sinu klooni ${pct(p)} (viimane hindamine).`; }
+    $("t-note").textContent = `Ankur: sina oled HT4–LT3. Päris mängudes (${REAL.date}) võitis bot ${REAL.bot}/${REAL.bot + REAL.me} roundi. ${simTxt} Hinnang eeldab, et üks tase ≈ 100 Elo; päris testil pole bot käinud. Päris number uueneb, kui mängid botiga uuesti ja salvestad games.jsonl-i.`;
+  })();
   const x = data.exploiter;
   $("xline").textContent = x ? `Exploiter: ${x.steps.toFixed(0)}M sammu, võidab praegu põhibotti ${pct(x.win)} mängudest${x.win >= 0.5 ? " (leidis nõrkuse, põhibot peab kohanema)" : ""}.` : "";
   draw();
