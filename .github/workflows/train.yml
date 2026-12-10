@@ -36,8 +36,22 @@ jobs:
           cp model/pvp_bot_human.pt checkpoints_gh/history/c_000000_main.pt
       - name: Train (live page every 3 min)
         run: |
-          timeout $(( ${{ inputs.minutes }} * 60 ))s python train.py --mode hybrid --human --resume checkpoints_gh/resume.pt \
-            --bc-steps 0 --envs 256 --steps 2e9 --lr 1.5e-4 --ent-coef 0.005 --ent-final 0.002 \
+          export TORCH_THREADS=2   # 4 vCPU: 2 for the main agent, 2 for the exploiter
+          MIN=${{ inputs.minutes }}
+          # exploiter (AlphaStar-style): learns only to beat the current main agent; restarts from the main
+          # agent every 2 h; the main agent gets it as an extra opponent (train.py reloads changed files)
+          (
+            mkdir -p checkpoints_x; end=$((SECONDS + MIN * 60)); k=0
+            while [ $SECONDS -lt $((end - 300)) ]; do
+              k=$((k + 1)); left=$((end - SECONDS)); seg=$(( left < 7200 ? left : 7200 ))
+              tgt=checkpoints_gh/latest.pt; [ -f $tgt ] || tgt=checkpoints_gh/resume.pt
+              cp $tgt checkpoints_x/start.pt
+              timeout ${seg}s python train.py --mode hybrid --human --resume checkpoints_x/start.pt --exploit $tgt \
+                --bc-steps 0 --envs 128 --steps 2e9 --lr 3e-4 --ent-coef 0.01 --out checkpoints_x > train_x_$(printf %02d $k).log 2>&1 || true
+            done
+          ) &
+          timeout $(( MIN * 60 ))s python train.py --opp-exploiter checkpoints_x/latest.pt --resume checkpoints_gh/resume.pt \
+            --mode hybrid --human --bc-steps 0 --envs 256 --steps 2e9 --lr 1.5e-4 --ent-coef 0.005 --ent-final 0.002 \
             --out checkpoints_gh > checkpoints_gh.log 2>&1 &
           TP=$!; last=""; i=0
           push_live() {
@@ -62,6 +76,7 @@ jobs:
             [ $((i % 9)) -eq 0 ] && push_live
             [ $((i % 60)) -eq 0 ] && save_state
           done
+          pkill -f -- "--exploit " || true
           tail -3 checkpoints_gh.log
           push_live; save_state
       - name: select_best (vs current main model)

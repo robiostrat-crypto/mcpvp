@@ -10,5 +10,7 @@ runs = [r for r in new["runs"] if r["name"] in names and r["steps"] > 0]
 d = json.load(open(os.path.join(R, "docs", "progress.json")))
 d["runs"] = [r for r in d["runs"] if r["name"] not in {x["name"] for x in runs}] + runs
 d["updated"] = new["updated"]
+if "exploiter" in new: d["exploiter"] = new["exploiter"]
+elif any(r["name"] == "GitHub treening" for r in runs): d.pop("exploiter", None)
 json.dump(d, open(os.path.join(R, "docs", "progress.json"), "w"))
 print(d["updated"], [(r["name"], r["steps"], r.get("running")) for r in runs])
